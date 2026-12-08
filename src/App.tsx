@@ -19,6 +19,7 @@ import { Navigation } from './components/Navigation/Navigation';
 import { Showroom } from './components/Showroom/Showroom';
 import { MaterialProvenanceSection } from './components/MaterialProvenanceSection';
 import { MagneticButton } from './components/Motion/MagneticButton';
+import { AmbientSoundscape, type SoundscapeMode } from './audio/ambientSoundscape';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -186,20 +187,98 @@ export default function App() {
   const [selectedProductId, setSelectedProductId] = useState<ProductId | null>(null);
   const [finishes, setFinishes] = useState<Record<ProductId, FinishId>>(INITIAL_FINISHES);
   const [resetSignal, setResetSignal] = useState(0);
+  const [isMuted, setIsMuted] = useState(true);
+  const [soundscapeMode, setSoundscapeMode] = useState<SoundscapeMode>('piano');
+  const [pianoVolume, setPianoVolume] = useState(0.72);
 
   const collectionsSectionRef = useRef<HTMLElement | null>(null);
+  const soundscapeRef = useRef<AmbientSoundscape | null>(null);
+  const userToggledMuteRef = useRef(false);
+
+  useEffect(() => {
+    const engine = new AmbientSoundscape();
+    soundscapeRef.current = engine;
+    return () => {
+      engine.dispose();
+      soundscapeRef.current = null;
+    };
+  }, []);
+
+  const startShowroomAudioIfAllowed = useCallback(async () => {
+    if (userToggledMuteRef.current || !soundscapeRef.current) return;
+    const active = await soundscapeRef.current.setMuted(false);
+    if (active) {
+      setIsMuted(false);
+    }
+  }, []);
+
+  const handleToggleMute = useCallback(async () => {
+    userToggledMuteRef.current = true;
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    if (soundscapeRef.current) {
+      const active = await soundscapeRef.current.setMuted(nextMuted);
+      if (!nextMuted && !active) {
+        setIsMuted(true);
+      }
+    }
+  }, [isMuted]);
+
+  const handleChangeSoundscapeMode = useCallback(
+    async (mode: SoundscapeMode) => {
+      setSoundscapeMode(mode);
+      if (soundscapeRef.current) {
+        soundscapeRef.current.setMode(mode);
+        if (isMuted) {
+          userToggledMuteRef.current = true;
+          const active = await soundscapeRef.current.setMuted(false);
+          if (active) {
+            setIsMuted(false);
+          }
+        }
+      }
+    },
+    [isMuted]
+  );
+
+  const handleChangePianoVolume = useCallback(
+    async (volume: number) => {
+      const clamped = Math.max(0, Math.min(1, volume));
+      setPianoVolume(clamped);
+      if (!soundscapeRef.current) return;
+
+      soundscapeRef.current.setPianoVolume(clamped);
+      if (clamped > 0 && soundscapeMode !== 'piano') {
+        setSoundscapeMode('piano');
+        soundscapeRef.current.setMode('piano');
+      }
+      if (clamped > 0 && isMuted) {
+        userToggledMuteRef.current = true;
+        const active = await soundscapeRef.current.setMuted(false);
+        if (active) {
+          setIsMuted(false);
+        }
+      }
+    },
+    [isMuted, soundscapeMode]
+  );
 
   const handleEnterShowroom = useCallback(() => {
+    void startShowroomAudioIfAllowed();
     setInShowroomMode(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [startShowroomAudioIfAllowed]);
 
-  const handleEnterRoom = useCallback((room: RoomId) => {
-    setActiveRoom(room);
-    setSelectedProductId(null);
-    setInShowroomMode(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleEnterRoom = useCallback(
+    (room: RoomId) => {
+      void startShowroomAudioIfAllowed();
+      setActiveRoom(room);
+      setSelectedProductId(null);
+      setInShowroomMode(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [startShowroomAudioIfAllowed]
+  );
 
   const handleExitToHero = useCallback(() => {
     setInShowroomMode(false);
@@ -220,13 +299,17 @@ export default function App() {
     setFinishes((prev) => ({ ...prev, [productId]: finishId }));
   }, []);
 
-  const handleInspectCollectionPiece = useCallback((productId: ProductId) => {
-    const product = SHOWROOM_PRODUCTS[productId];
-    setActiveRoom(product.room);
-    setInShowroomMode(true);
-    setSelectedProductId(productId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleInspectCollectionPiece = useCallback(
+    (productId: ProductId) => {
+      void startShowroomAudioIfAllowed();
+      const product = SHOWROOM_PRODUCTS[productId];
+      setActiveRoom(product.room);
+      setInShowroomMode(true);
+      setSelectedProductId(productId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [startShowroomAudioIfAllowed]
+  );
 
   const filteredCatalog = useMemo(() => {
     const all = Object.values(SHOWROOM_PRODUCTS);
@@ -292,6 +375,9 @@ export default function App() {
     <div id="home" className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
       <Navigation
         inShowroomMode={inShowroomMode}
+        isMuted={isMuted}
+        soundscapeMode={soundscapeMode}
+        onToggleMute={handleToggleMute}
         onEnterShowroom={handleEnterShowroom}
         onExitToHero={handleExitToHero}
       />
@@ -309,6 +395,12 @@ export default function App() {
           finishes={finishes}
           onSelectFinish={handleSelectFinish}
           resetSignal={resetSignal}
+          isMuted={isMuted}
+          soundscapeMode={soundscapeMode}
+          pianoVolume={pianoVolume}
+          onToggleMute={handleToggleMute}
+          onChangeSoundscapeMode={handleChangeSoundscapeMode}
+          onChangePianoVolume={handleChangePianoVolume}
         />
 
         {/* Curated Architectural Rooms & Collection Index */}

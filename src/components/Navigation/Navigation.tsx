@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import type { SoundscapeMode } from '../../audio/ambientSoundscape';
 import { MagneticButton } from '../Motion/MagneticButton';
 
 interface NavigationProps {
   inShowroomMode: boolean;
+  isMuted: boolean;
+  soundscapeMode: SoundscapeMode;
+  onToggleMute: () => void;
   onEnterShowroom: () => void;
   onExitToHero: () => void;
 }
 
 export function Navigation({
   inShowroomMode,
+  isMuted,
+  soundscapeMode,
+  onToggleMute,
   onEnterShowroom,
   onExitToHero,
 }: NavigationProps) {
@@ -53,11 +60,13 @@ export function Navigation({
     return () => ctx.revert();
   }, []);
 
+  const modeLabel = soundscapeMode === 'piano' ? 'Soft Piano' : 'Room Tone';
+
   return (
     <header className="fixed top-0 inset-x-0 z-50 px-4 sm:px-6 lg:px-12 pt-4 sm:pt-5 pointer-events-none">
       <div
         ref={barRef}
-        className="max-w-7xl mx-auto flex items-center justify-between gap-8 px-5 py-3 rounded-md bg-light-surface-container-lowest/95 border border-light-outline-variant/70 pointer-events-auto shadow-xs"
+        className="max-w-7xl mx-auto flex items-center justify-between gap-6 lg:gap-8 px-5 py-3 rounded-md bg-light-surface-container-lowest/95 border border-light-outline-variant/70 pointer-events-auto shadow-xs"
       >
         {/* Zone 1: Brand Wordmark */}
         <a
@@ -73,7 +82,7 @@ export function Navigation({
         </a>
 
         {/* Zone 2: Minimal Single-Line Navigation Links */}
-        <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-7 lg:gap-8">
           {links.map((link) => (
             <a
               data-nav-item
@@ -89,8 +98,45 @@ export function Navigation({
           ))}
         </nav>
 
-        {/* Zone 3: Magnetic Primary Action + Mobile Menu */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Background Audio Mute Toggle + Magnetic Primary Action + Mobile Menu */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <button
+            data-nav-item
+            type="button"
+            onClick={onToggleMute}
+            aria-pressed={!isMuted}
+            aria-label={
+              isMuted
+                ? `Unmute ${modeLabel} background soundscape`
+                : `Mute ${modeLabel} background soundscape`
+            }
+            title={isMuted ? `Play ${modeLabel} soundscape` : `Mute ${modeLabel} soundscape`}
+            className={`inline-flex items-center gap-2 px-3 py-2 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue ${
+              !isMuted
+                ? 'border-light-primary/40 bg-light-surface-container-low text-light-on-surface'
+                : 'border-light-outline-variant/80 bg-transparent text-light-on-surface-variant hover:border-light-primary/50 hover:text-light-on-surface'
+            }`}
+          >
+            {!isMuted ? (
+              <span
+                className="inline-flex items-end gap-[2px] h-3.5 w-3.5 justify-center"
+                aria-hidden="true"
+              >
+                <span className="w-[2px] h-full bg-accent-blue rounded-full origin-bottom animate-audio-bar-1" />
+                <span className="w-[2px] h-full bg-light-primary rounded-full origin-bottom animate-audio-bar-2" />
+                <span className="w-[2px] h-full bg-accent-blue rounded-full origin-bottom animate-audio-bar-3" />
+              </span>
+            ) : (
+              <span
+                className="material-symbols-outlined text-body-md text-light-on-surface-variant"
+                aria-hidden="true"
+              >
+                volume_off
+              </span>
+            )}
+            <span className="hidden sm:inline">{isMuted ? 'Sound Off' : 'Sound On'}</span>
+          </button>
+
           <MagneticButton
             data-nav-item
             type="button"
@@ -137,6 +183,17 @@ export function Navigation({
                 {link.label}
               </a>
             ))}
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-pressed={!isMuted}
+              className="px-3 py-2.5 rounded-sm border border-light-outline-variant/80 flex items-center justify-between font-label text-label-md uppercase tracking-widest text-light-on-surface cursor-pointer"
+            >
+              <span>Soundscape ({modeLabel})</span>
+              <span className="font-mono text-mono-sm text-light-secondary">
+                {isMuted ? 'Muted' : 'Playing'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => {

@@ -197,6 +197,15 @@
   }
 }
 
+@keyframes audioBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 .animate-scroll-line {
   animation: scrollLine 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
@@ -205,9 +214,25 @@
   animation: hotspotPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+.animate-audio-bar-1 {
+  animation: audioBar 1.15s ease-in-out infinite;
+}
+
+.animate-audio-bar-2 {
+  animation: audioBar 0.85s ease-in-out 0.2s infinite;
+}
+
+.animate-audio-bar-3 {
+  animation: audioBar 1.3s ease-in-out 0.4s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-scroll-line,
-  .animate-hotspot-ring {
+  .animate-hotspot-ring,
+  .animate-audio-bar-1,
+  .animate-audio-bar-2,
+  .animate-audio-bar-3 {
     animation: none;
   }
 }
+

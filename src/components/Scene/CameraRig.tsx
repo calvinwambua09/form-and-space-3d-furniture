@@ -19,7 +19,12 @@ interface CameraRigProps {
   scrollProgressRef: React.RefObject<number>;
   scrollSyncEnabled: boolean;
   cursorSwayEnabled: boolean;
+  vrMode?: boolean;
+  gyroEnabled?: boolean;
 }
+
+const _offsetVec = new THREE.Vector3();
+const _spherical = new THREE.Spherical();
 
 export function CameraRig({
   cameraGoal,
@@ -28,6 +33,8 @@ export function CameraRig({
   scrollProgressRef,
   scrollSyncEnabled,
   cursorSwayEnabled,
+  vrMode = false,
+  gyroEnabled = false,
 }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera } = useThree();
@@ -35,6 +42,14 @@ export function CameraRig({
   const introPlayedRef = useRef(false);
   const userInteractedRef = useRef(false);
   const pointerNormRef = useRef({ x: 0, y: 0 });
+  const gyroDeltaRef = useRef<{ yaw: number; pitch: number; active: boolean }>({
+    yaw: 0,
+    pitch: 0,
+    active: false,
+  });
+  const baseGyroRef = useRef<{ alpha: number; beta: number; theta: number; phi: number } | null>(
+    null
+  );
 
   // Track pointer position for subtle cursor-responsive camera sway in Hero view
   useEffect(() => {
@@ -53,6 +68,49 @@ export function CameraRig({
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => window.removeEventListener('pointermove', onMove);
   }, [cursorSwayEnabled]);
+
+  // Mobile VR gyroscope look-around listener when VR Mode + Gyro Look are active
+  useEffect(() => {
+    if (!vrMode || !gyroEnabled || typeof window === 'undefined') {
+      baseGyroRef.current = null;
+      gyroDeltaRef.current = { yaw: 0, pitch: 0, active: false };
+      return;
+    }
+
+    const onOrientation = (e: DeviceOrientationEvent) => {
+      if (e.alpha === null || e.beta === null) return;
+      const controls = controlsRef.current;
+      if (!baseGyroRef.current && controls) {
+        _offsetVec.copy(camera.position).sub(controls.target);
+        _spherical.setFromVector3(_offsetVec);
+        baseGyroRef.current = {
+          alpha: e.alpha,
+          beta: e.beta,
+          theta: _spherical.theta,
+          phi: _spherical.phi,
+        };
+      }
+      if (!baseGyroRef.current) return;
+
+      let dAlpha = e.alpha - baseGyroRef.current.alpha;
+      if (dAlpha > 180) dAlpha -= 360;
+      if (dAlpha < -180) dAlpha += 360;
+      const dBeta = e.beta - baseGyroRef.current.beta;
+
+      gyroDeltaRef.current = {
+        yaw: THREE.MathUtils.degToRad(dAlpha),
+        pitch: THREE.MathUtils.degToRad(dBeta),
+        active: true,
+      };
+    };
+
+    window.addEventListener('deviceorientation', onOrientation);
+    return () => {
+      window.removeEventListener('deviceorientation', onOrientation);
+      baseGyroRef.current = null;
+      gyroDeltaRef.current = { yaw: 0, pitch: 0, active: false };
+    };
+  }, [vrMode, gyroEnabled, camera]);
 
   // Animation 1: Cinematic Intro camera glide moving gently into the room on mount
   useEffect(() => {
@@ -189,6 +247,27 @@ export function CameraRig({
       controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTargetX, 5.5, delta);
       controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 5.5, delta);
       controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTargetZ, 5.5, delta);
+      controls.update();
+    }
+
+    // Mobile VR gyroscope tracking relative to current orbit sphere
+    if (vrMode && gyroEnabled && gyroDeltaRef.current.active && baseGyroRef.current && !isTweening) {
+      _offsetVec.copy(camera.position).sub(controls.target);
+      _spherical.setFromVector3(_offsetVec);
+      const targetTheta = THREE.MathUtils.clamp(
+        baseGyroRef.current.theta + gyroDeltaRef.current.yaw,
+        -0.38,
+        Math.PI * 0.54
+      );
+      const targetPhi = THREE.MathUtils.clamp(
+        baseGyroRef.current.phi - gyroDeltaRef.current.pitch * 0.65,
+        0.28,
+        Math.PI / 2 - 0.05
+      );
+      _spherical.theta = THREE.MathUtils.damp(_spherical.theta, targetTheta, 8, delta);
+      _spherical.phi = THREE.MathUtils.damp(_spherical.phi, targetPhi, 8, delta);
+      _offsetVec.setFromSpherical(_spherical);
+      camera.position.copy(controls.target).add(_offsetVec);
       controls.update();
     }
 

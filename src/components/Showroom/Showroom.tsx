@@ -9,7 +9,6 @@ import {
   ROOM_SCENES,
   ROOM_SURFACE_LABELS,
   SHOWROOM_PRODUCTS,
-  type ArchitecturalCalloutId,
   type FinishId,
   type FurnitureTransform,
   type LightingPresetId,
@@ -29,13 +28,14 @@ import {
   type HotspotAnchorMap,
 } from '../Scene/ShowroomScene';
 import type { CameraGoal } from '../Scene/CameraRig';
-import { AmbientSoundscape } from '../../audio/ambientSoundscape';
+import type { SoundscapeMode } from '../../audio/ambientSoundscape';
 import { MagneticButton } from '../Motion/MagneticButton';
 import { LightingMenu } from './LightingMenu';
 import { RoomEditorPanel } from './RoomEditorPanel';
 import { ArchitecturalCallout } from './ArchitecturalCallout';
 import { AddFurnitureMenu } from './AddFurnitureMenu';
 import { PlacedPiecePanel } from './PlacedPiecePanel';
+import { VrOverlay } from './VrOverlay';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -50,6 +50,12 @@ interface ShowroomProps {
   finishes: Record<ProductId, FinishId>;
   onSelectFinish: (productId: ProductId, finishId: FinishId) => void;
   resetSignal: number;
+  isMuted: boolean;
+  soundscapeMode: SoundscapeMode;
+  pianoVolume: number;
+  onToggleMute: () => void;
+  onChangeSoundscapeMode: (mode: SoundscapeMode) => void;
+  onChangePianoVolume: (volume: number) => void;
 }
 
 const ROOM_ORDER: RoomId[] = ['living', 'bedroom', 'dining'];
@@ -94,6 +100,12 @@ export function Showroom({
   finishes,
   onSelectFinish,
   resetSignal,
+  isMuted,
+  soundscapeMode,
+  pianoVolume,
+  onToggleMute,
+  onChangeSoundscapeMode,
+  onChangePianoVolume,
 }: ShowroomProps) {
   const scrollSectionRef = useRef<HTMLElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -144,7 +156,9 @@ export function Showroom({
   const [showHotspots, setShowHotspots] = useState(true);
   const [dockExpanded, setDockExpanded] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
+  const [vrMode, setVrMode] = useState(false);
+  const [vrIpdMm, setVrIpdMm] = useState(64);
+  const [gyroEnabled, setGyroEnabled] = useState(false);
   const [lightingPreset, setLightingPreset] = useState<LightingPresetId>('morning');
   const [roomConfig, setRoomConfig] = useState<RoomCustomization>(DEFAULT_ROOM_CUSTOMIZATION);
   const [roomEditorOpen, setRoomEditorOpen] = useState(false);
@@ -161,8 +175,6 @@ export function Showroom({
   const [scrollUiProgress, setScrollUiProgress] = useState(0);
   const [isDesktopStory, setIsDesktopStory] = useState(false);
 
-  const soundscapeRef = useRef<AmbientSoundscape | null>(null);
-  const userToggledMuteRef = useRef(false);
   const prevRoomRef = useRef<RoomId>(activeRoom);
   const nextPlacedIdRef = useRef(1);
 
@@ -186,15 +198,6 @@ export function Showroom({
     return () => {
       mqDesktop.removeEventListener('change', update);
       mqMotion.removeEventListener('change', update);
-    };
-  }, []);
-
-  useEffect(() => {
-    const engine = new AmbientSoundscape();
-    soundscapeRef.current = engine;
-    return () => {
-      engine.dispose();
-      soundscapeRef.current = null;
     };
   }, []);
 
@@ -293,6 +296,19 @@ export function Showroom({
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
+
+  // Allow Escape key to exit VR mode cleanly
+  useEffect(() => {
+    if (!vrMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setVrMode(false);
+        setGyroEnabled(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [vrMode]);
 
   const handleSelectProduct = useCallback(
     (id: ProductId) => {
@@ -467,41 +483,71 @@ export function Showroom({
     }
   }, []);
 
+  const handleToggleVrMode = useCallback(async () => {
+    const nextVr = !vrMode;
+    setVrMode(nextVr);
+
+    if (nextVr) {
+      onSelectProduct(null);
+      setSelectedPlacedId(null);
+      setRoomEditorOpen(false);
+      setAddFurnitureOpen(false);
+      if (!inShowroomMode) {
+        onEnterShowroom();
+      }
+      const el = viewportRef.current;
+      if (el && !document.fullscreenElement) {
+        try {
+          await el.requestFullscreen();
+          setIsFullscreen(true);
+        } catch {
+          // Fullscreen blocked in embedded iframe; CSS fixed viewport still renders full-screen VR
+        }
+      }
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (orientation: string) => Promise<void>;
+      };
+      if (orientation?.lock) {
+        try {
+          await orientation.lock('landscape');
+        } catch {
+          // Ignore on desktop or unsupported browsers
+        }
+      }
+    } else {
+      setGyroEnabled(false);
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Ignore
+        }
+      }
+    }
+  }, [inShowroomMode, onEnterShowroom, onSelectProduct, vrMode]);
+
+  const handleToggleGyro = useCallback(async () => {
+    if (gyroEnabled) {
+      setGyroEnabled(false);
+      return;
+    }
+    const devOri = window.DeviceOrientationEvent as
+      | (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> })
+      | undefined;
+    if (devOri?.requestPermission) {
+      try {
+        const res = await devOri.requestPermission();
+        if (res !== 'granted') return;
+      } catch {
+        return;
+      }
+    }
+    setGyroEnabled(true);
+  }, [gyroEnabled]);
+
   const handleSceneReady = useCallback(() => {
     setSceneReady(true);
   }, []);
-
-  const handleToggleMute = useCallback(async () => {
-    userToggledMuteRef.current = true;
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    if (soundscapeRef.current) {
-      const active = await soundscapeRef.current.setMuted(nextMuted);
-      if (!nextMuted && !active) {
-        setIsMuted(true);
-      }
-    }
-  }, [isMuted]);
-
-  const handleEnterShowroomWithAudio = useCallback(async () => {
-    if (!userToggledMuteRef.current && isMuted && soundscapeRef.current) {
-      const active = await soundscapeRef.current.setMuted(false);
-      setIsMuted(!active);
-    }
-    onEnterShowroom();
-  }, [isMuted, onEnterShowroom]);
-
-  // Also activate ambient audio if user enters Showroom via Navigation or Inspect 3D unless explicitly muted
-  useEffect(() => {
-    if (!inShowroomMode || userToggledMuteRef.current || !isMuted || !soundscapeRef.current) {
-      return;
-    }
-    void soundscapeRef.current.setMuted(false).then((active) => {
-      if (active) {
-        setIsMuted(false);
-      }
-    });
-  }, [inShowroomMode, isMuted]);
 
   const activeRoomConfig = ROOM_SCENES[activeRoom];
   const heroOpacity = storyTrackActive ? Math.max(0, 1 - scrollUiProgress * 2.4) : 1;
@@ -516,7 +562,7 @@ export function Showroom({
       ref={scrollSectionRef}
       aria-label="Interactive 3D Furniture Showroom"
       className={`relative w-full bg-[#EFE9DF] ${
-        isFullscreen
+        isFullscreen || vrMode
           ? 'fixed inset-0 z-[80] h-screen'
           : storyTrackActive
             ? 'h-[185vh]'
@@ -526,7 +572,7 @@ export function Showroom({
       <div
         ref={viewportRef}
         className={`w-full overflow-hidden bg-[#EFE9DF] ${
-          isFullscreen
+          isFullscreen || vrMode
             ? 'h-full relative'
             : storyTrackActive
               ? 'sticky top-0 h-screen'
@@ -555,6 +601,7 @@ export function Showroom({
           scrollProgressRef={scrollProgressRef}
           scrollSyncEnabled={
             !inShowroomMode &&
+            !vrMode &&
             !selectedProductId &&
             !selectedPlacedId &&
             !roomEditorOpen &&
@@ -562,12 +609,16 @@ export function Showroom({
           }
           cursorSwayEnabled={
             !inShowroomMode &&
+            !vrMode &&
             !selectedProductId &&
             !selectedPlacedId &&
             !roomEditorOpen &&
             !addFurnitureOpen &&
             scrollUiProgress < 0.15
           }
+          vrMode={vrMode}
+          vrIpdMm={vrIpdMm}
+          gyroEnabled={gyroEnabled}
           onSelectProduct={handleSelectProduct}
           onHoverChange={setHoveredProductId}
           onSelectPlaced={handleSelectPlaced}
@@ -586,7 +637,7 @@ export function Showroom({
             isSelected={selectedProductId === pid}
             isHovered={hoveredProductId === pid}
             visible={
-              sceneReady && showHotspots && activeRoomConfig.hotspotIds.includes(pid)
+              sceneReady && showHotspots && !vrMode && activeRoomConfig.hotspotIds.includes(pid)
             }
             onSelect={handleSelectProduct}
           />
@@ -606,7 +657,7 @@ export function Showroom({
               callout={callout}
               anchorRef={calloutAnchors[callout.id]}
               isActive={active}
-              visible={sceneReady && showHotspots}
+              visible={sceneReady && showHotspots && !vrMode}
               onHoverMarker={setHoveredCalloutSurface}
               onSelectMarker={handleSelectSurface}
             />
@@ -637,6 +688,7 @@ export function Showroom({
         <Hero
           visible={
             !inShowroomMode &&
+            !vrMode &&
             !selectedProductId &&
             !selectedPlacedId &&
             !roomEditorOpen &&
@@ -644,7 +696,7 @@ export function Showroom({
           }
           sceneReady={sceneReady}
           scrollStoryOpacity={heroOpacity}
-          onEnterShowroom={handleEnterShowroomWithAudio}
+          onEnterShowroom={onEnterShowroom}
           onExploreCollection={onExploreCollection}
         />
 
@@ -702,8 +754,9 @@ export function Showroom({
           </div>
         )}
 
-        {/* Hero Quick Controls: Add Furniture, Paint Room, Lighting Menu & Ambient Audio (bottom-right) */}
+        {/* Hero Quick Controls: Add Furniture, Paint Room, Lighting, Audio/Piano Vol & VR Mode (bottom-right) */}
         {!inShowroomMode &&
+          !vrMode &&
           !selectedProductId &&
           !selectedPlacedId &&
           !roomEditorOpen &&
@@ -741,21 +794,57 @@ export function Showroom({
                 variant="hero"
               />
 
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-[#140F0C]/85 border border-white/25 text-white">
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  aria-pressed={!isMuted}
+                  aria-label={isMuted ? 'Unmute ambient showroom sound' : 'Mute ambient showroom sound'}
+                  className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-widest hover:text-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span
+                    className={`material-symbols-outlined text-body-md ${isMuted ? 'text-white/70' : 'text-accent-blue'}`}
+                    aria-hidden="true"
+                  >
+                    {isMuted ? 'volume_off' : 'music_note'}
+                  </span>
+                  <span>
+                    {isMuted
+                      ? 'Sound Off'
+                      : soundscapeMode === 'piano'
+                        ? 'Soft Piano'
+                        : 'Room Tone'}
+                  </span>
+                </button>
+                <label className="inline-flex items-center gap-1.5 border-l border-white/20 pl-2 font-mono text-mono-sm text-white/75 whitespace-nowrap">
+                  <span>Vol</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={2}
+                    value={Math.round(pianoVolume * 100)}
+                    onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
+                    aria-label="Soft piano volume"
+                    className="w-16 accent-[#38BDF8] cursor-pointer"
+                  />
+                  <span className="tabular-nums w-8 text-right">
+                    {Math.round(pianoVolume * 100)}%
+                  </span>
+                </label>
+              </div>
+
               <MagneticButton
                 type="button"
                 strength={0.2}
-                onClick={handleToggleMute}
-                aria-pressed={!isMuted}
-                aria-label={isMuted ? 'Unmute ambient room sound' : 'Mute ambient room sound'}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/85 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                onClick={handleToggleVrMode}
+                aria-pressed={vrMode}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span
-                  className={`material-symbols-outlined text-body-md ${isMuted ? 'text-white/70' : 'text-accent-blue'}`}
-                  aria-hidden="true"
-                >
-                  {isMuted ? 'volume_off' : 'volume_up'}
+                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                  vrpano
                 </span>
-                <span>{isMuted ? 'Sound Off' : 'Ambient On'}</span>
+                <span>VR Mode</span>
               </MagneticButton>
             </div>
           )}
@@ -869,14 +958,32 @@ export function Showroom({
           </div>
         )}
 
+        {/* Stereoscopic VR Headset Mask & HUD Overlay */}
+        {vrMode && (
+          <VrOverlay
+            activeRoom={activeRoom}
+            vrIpdMm={vrIpdMm}
+            gyroEnabled={gyroEnabled}
+            isMuted={isMuted}
+            pianoVolume={pianoVolume}
+            onSelectRoom={handleSwitchRoom}
+            onChangeIpdMm={setVrIpdMm}
+            onToggleGyro={handleToggleGyro}
+            onToggleMute={onToggleMute}
+            onChangePianoVolume={onChangePianoVolume}
+            onExitVr={handleToggleVrMode}
+          />
+        )}
+
         {/* Unified Collapsible Showroom Control Dock with Room Transitions */}
-        {(inShowroomMode ||
-          selectedProductId ||
-          selectedPlacedId ||
-          roomEditorOpen ||
-          addFurnitureOpen ||
-          isFullscreen) && (
-          <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(960px,95vw)] flex flex-col items-center">
+        {!vrMode &&
+          (inShowroomMode ||
+            selectedProductId ||
+            selectedPlacedId ||
+            roomEditorOpen ||
+            addFurnitureOpen ||
+            isFullscreen) && (
+          <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(1040px,95vw)] flex flex-col items-center">
             <button
               type="button"
               onClick={() => setDockExpanded((prev) => !prev)}
@@ -965,22 +1072,54 @@ export function Showroom({
                       variant="dock"
                     />
 
-                    <button
-                      type="button"
-                      onClick={handleToggleMute}
-                      aria-pressed={!isMuted}
-                      aria-label={isMuted ? 'Unmute ambient room sound' : 'Mute ambient room sound'}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
-                        !isMuted
-                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
-                          : 'border-white/20 text-white/75 hover:text-white'
-                      }`}
+                    <div
+                      className="inline-flex items-center rounded-sm border border-white/20 overflow-hidden"
+                      role="group"
+                      aria-label="Showroom background audio and soft piano volume controls"
                     >
-                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                        {isMuted ? 'volume_off' : 'volume_up'}
-                      </span>
-                      <span>{isMuted ? 'Muted' : 'Ambient'}</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={onToggleMute}
+                        aria-pressed={!isMuted}
+                        aria-label={isMuted ? 'Unmute showroom soundscape' : 'Mute showroom soundscape'}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                          !isMuted
+                            ? 'bg-accent-blue/15 text-accent-blue'
+                            : 'text-white/75 hover:text-white'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                          {isMuted ? 'volume_off' : 'volume_up'}
+                        </span>
+                        <span>{isMuted ? 'Muted' : 'Audio'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeSoundscapeMode(soundscapeMode === 'piano' ? 'room' : 'piano')
+                        }
+                        title="Switch between Soft Piano and Ambient Room Tone"
+                        className="px-2.5 py-1 border-l border-white/15 font-mono text-mono-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {soundscapeMode === 'piano' ? 'Piano' : 'Room'}
+                      </button>
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 border-l border-white/15 font-mono text-mono-sm text-white/75 whitespace-nowrap">
+                        <span>Vol</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={2}
+                          value={Math.round(pianoVolume * 100)}
+                          onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
+                          aria-label="Soft piano volume"
+                          className="w-16 accent-[#38BDF8] cursor-pointer"
+                        />
+                        <span className="tabular-nums w-8 text-right">
+                          {Math.round(pianoVolume * 100)}%
+                        </span>
+                      </label>
+                    </div>
 
                     <button
                       type="button"
@@ -1003,6 +1142,23 @@ export function Showroom({
                         restart_alt
                       </span>
                       <span>Reset Camera</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleToggleVrMode}
+                      aria-pressed={vrMode}
+                      aria-label="Enter stereoscopic mobile VR mode"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        vrMode
+                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
+                          : 'border-white/20 text-white/90 hover:border-accent-blue'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                        vrpano
+                      </span>
+                      <span>VR Mode</span>
                     </button>
 
                     <button

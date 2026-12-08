@@ -24,6 +24,7 @@ import { DiningSuite } from '../Furniture/DiningSuite';
 import { PlaceableFurnitureMesh } from '../Furniture/PlaceableFurnitureMesh';
 import { LightingRig } from './LightingRig';
 import { CameraRig, type CameraGoal } from './CameraRig';
+import { StereoscopicRenderer } from './StereoscopicRenderer';
 
 export type HotspotAnchorMap = Partial<Record<ProductId, React.RefObject<HTMLDivElement | null>>>;
 export type CalloutAnchorMap = Record<
@@ -52,6 +53,9 @@ interface ShowroomSceneProps {
   scrollProgressRef: React.RefObject<number>;
   scrollSyncEnabled: boolean;
   cursorSwayEnabled: boolean;
+  vrMode: boolean;
+  vrIpdMm: number;
+  gyroEnabled: boolean;
   onSelectProduct: (id: ProductId) => void;
   onHoverChange: (id: ProductId | null) => void;
   onSelectPlaced: (instanceId: string) => void;
@@ -217,6 +221,9 @@ export function ShowroomScene({
   scrollProgressRef,
   scrollSyncEnabled,
   cursorSwayEnabled,
+  vrMode,
+  vrIpdMm,
+  gyroEnabled,
   onSelectProduct,
   onHoverChange,
   onSelectPlaced,
@@ -307,6 +314,8 @@ export function ShowroomScene({
               scrollProgressRef={scrollProgressRef}
               scrollSyncEnabled={scrollSyncEnabled}
               cursorSwayEnabled={cursorSwayEnabled}
+              vrMode={vrMode}
+              gyroEnabled={gyroEnabled}
             />
 
             {/* Continuous Editable Architectural Pavilion */}
@@ -411,9 +420,13 @@ export function ShowroomScene({
               anchors={hotspotAnchors}
               activeRoom={activeRoom}
               furnitureTransforms={furnitureTransforms}
-              enabled={showHotspots}
+              enabled={showHotspots && !vrMode}
             />
-            <ArchitecturalCalloutProjector anchors={calloutAnchors} enabled={showHotspots} />
+            <ArchitecturalCalloutProjector
+              anchors={calloutAnchors}
+              enabled={showHotspots && !vrMode}
+            />
+            {vrMode && <StereoscopicRenderer ipdMm={vrIpdMm} />}
             <SceneReadyNotifier onReady={onSceneReady} />
           </Suspense>
         </Canvas>

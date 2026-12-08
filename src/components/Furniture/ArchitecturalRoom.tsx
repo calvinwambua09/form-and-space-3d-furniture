@@ -89,18 +89,52 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   const baseboardLeftMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const coveMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
 
-  const frameColorObj = useMemo(() => new THREE.Color(roomConfig.frameColor), [roomConfig.frameColor]);
-  const panellingColorObj = useMemo(
-    () => new THREE.Color(roomConfig.panellingColor),
-    [roomConfig.panellingColor]
+  const panellingMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: walnutTexture,
+        color: '#7D5B42',
+        roughness: 0.44,
+        metalness: 0.04,
+      }),
+    [walnutTexture]
   );
 
-  // Smooth GSAP paint transitions across walls, floor, ceiling, trim, and cove strip
+  const frameMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#231E1B',
+        roughness: 0.42,
+        metalness: 0.55,
+      }),
+    []
+  );
+
+  const glassMat = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: '#EAF5FC',
+        roughness: 0.06,
+        metalness: 0.08,
+        reflectivity: 0.9,
+        clearcoat: isSoftwareGl ? 0 : 0.55,
+        transparent: true,
+        opacity: isSoftwareGl ? 0.22 : 0.17,
+        depthWrite: false,
+      }),
+    [isSoftwareGl]
+  );
+
+  const initializedPaintRef = useRef(false);
+
+  // Smooth GSAP paint transitions across walls, floor, ceiling, trim, panelling, frames, and cove strip
   useEffect(() => {
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dur = reducedMotion ? 0 : 0.38;
+    const immediate = !initializedPaintRef.current || reducedMotion;
+    initializedPaintRef.current = true;
+    const dur = immediate ? 0 : 0.38;
 
     const targets: Array<{
       mat: THREE.MeshStandardMaterial | null;
@@ -114,6 +148,8 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
       { mat: beamMatRef.current, hex: roomConfig.ceilingColor },
       { mat: baseboardBackMatRef.current, hex: roomConfig.baseboardColor },
       { mat: baseboardLeftMatRef.current, hex: roomConfig.baseboardColor },
+      { mat: panellingMat, hex: roomConfig.panellingColor },
+      { mat: frameMat, hex: roomConfig.frameColor },
       { mat: coveMatRef.current, hex: roomConfig.coveColor, emissiveHex: roomConfig.coveColor },
     ];
 
@@ -155,7 +191,7 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
     return () => {
       tweens.forEach((t) => t.kill());
     };
-  }, [roomConfig]);
+  }, [roomConfig, panellingMat, frameMat]);
 
   const floorRoughness = useMemo(
     () =>
@@ -201,52 +237,15 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   const ceilingHi = surfaceHighlight('ceiling');
   const frameHi = surfaceHighlight('frames');
 
-  // Shared single-instance materials reused across repeated slats, mullions, and glass panes
-  const panellingMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        map: walnutTexture,
-        color: panellingColorObj,
-        roughness: 0.44,
-        metalness: 0.04,
-      }),
-    [walnutTexture, panellingColorObj]
-  );
-
   useEffect(() => {
     panellingMat.emissive.set(panellingHi.color);
     panellingMat.emissiveIntensity = panellingHi.intensity;
   }, [panellingMat, panellingHi.color, panellingHi.intensity]);
 
-  const frameMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: frameColorObj,
-        roughness: 0.42,
-        metalness: 0.55,
-      }),
-    [frameColorObj]
-  );
-
   useEffect(() => {
     frameMat.emissive.set(frameHi.color);
     frameMat.emissiveIntensity = frameHi.intensity;
   }, [frameMat, frameHi.color, frameHi.intensity]);
-
-  const glassMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#EAF5FC',
-        roughness: 0.06,
-        metalness: 0.08,
-        reflectivity: 0.9,
-        clearcoat: isSoftwareGl ? 0 : 0.55,
-        transparent: true,
-        opacity: isSoftwareGl ? 0.22 : 0.17,
-        depthWrite: false,
-      }),
-    [isSoftwareGl]
-  );
 
   useEffect(() => {
     return () => {
@@ -269,7 +268,6 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={floorMatRef}
           map={activeFloorMap}
-          color={roomConfig.floorColor}
           roughness={floorRoughness}
           metalness={0.02}
           emissive={floorHi.color}
@@ -294,7 +292,6 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={backWallMatRef}
           map={plasterTexture}
-          color={roomConfig.backWallColor}
           roughness={wallRoughness}
           metalness={0.0}
           emissive={backHi.color}
@@ -313,7 +310,6 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={leftWallMatRef}
           map={plasterTexture}
-          color={roomConfig.leftWallColor}
           roughness={wallRoughness}
           metalness={0.0}
           emissive={leftHi.color}
@@ -347,19 +343,11 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
       {/* Minimal Baseboard Reveals */}
       <mesh position={[-0.6, 0.05, -2.74]}>
         <boxGeometry args={[6.0, 0.1, 0.025]} />
-        <meshStandardMaterial
-          ref={baseboardBackMatRef}
-          color={roomConfig.baseboardColor}
-          roughness={0.7}
-        />
+        <meshStandardMaterial ref={baseboardBackMatRef} roughness={0.7} />
       </mesh>
       <mesh position={[-3.54, 0.05, 0.9]}>
         <boxGeometry args={[0.025, 0.1, 7.5]} />
-        <meshStandardMaterial
-          ref={baseboardLeftMatRef}
-          color={roomConfig.baseboardColor}
-          roughness={0.7}
-        />
+        <meshStandardMaterial ref={baseboardLeftMatRef} roughness={0.7} />
       </mesh>
 
       {/* Architectural Ceiling Header Beam & Customizable Cove Light Strip */}
@@ -372,7 +360,6 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={beamMatRef}
           map={plasterTexture}
-          color={roomConfig.ceilingColor}
           roughness={0.82}
           emissive={ceilingHi.color}
           emissiveIntensity={ceilingHi.intensity}
@@ -382,8 +369,6 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <boxGeometry args={[5.8, 0.024, 0.032]} />
         <meshStandardMaterial
           ref={coveMatRef}
-          color={roomConfig.coveColor}
-          emissive={roomConfig.coveColor}
           emissiveIntensity={
             lightingPreset === 'evening' ? 2.25 : lightingPreset === 'golden' ? 0.9 : 1.3
           }
@@ -401,7 +386,6 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={ceilingMatRef}
           map={plasterTexture}
-          color={roomConfig.ceilingColor}
           roughness={0.88}
           emissive={ceilingHi.color}
           emissiveIntensity={ceilingHi.intensity}

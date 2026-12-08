@@ -131,6 +131,7 @@ export const DiningSuite = memo(function DiningSuite({
 
   const makeHandlers = (id: ProductId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
+      if (e.delta > 5) return;
       e.stopPropagation();
       onSelect(id);
     },

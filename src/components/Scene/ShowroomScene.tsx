@@ -1,4 +1,14 @@
-import React, { Component, Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  Component,
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
@@ -22,6 +32,7 @@ import { RoomDecor } from '../Furniture/RoomDecor';
 import { LightingRig } from './LightingRig';
 import { CameraRig, type CameraGoal } from './CameraRig';
 import { getDevicePerformanceTier } from '../../utils/deviceTier';
+import { disposeAllCachedTextures } from '../../three/proceduralTextures';
 
 const BedroomSuite = lazy(() =>
   import('../Furniture/BedroomSuite').then((m) => ({ default: m.BedroomSuite }))
@@ -248,12 +259,22 @@ export const ShowroomScene = memo(function ShowroomScene({
   const { supported, isSoftwareGl } = useMemo(() => detectWebGLSupport(), []);
   const perfTier = useMemo(() => getDevicePerformanceTier(), []);
   const [contextLost, setContextLost] = useState(false);
+  const canvasCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!supported) {
       onSceneReady();
     }
   }, [supported, onSceneReady]);
+
+  useEffect(() => {
+    return () => {
+      canvasCleanupRef.current?.();
+      canvasCleanupRef.current = null;
+      disposeAllCachedTextures();
+      document.body.style.cursor = 'default';
+    };
+  }, []);
 
   const handleSelectRug = useCallback(() => onSelectSurface('rug'), [onSelectSurface]);
   const handleHoverRug = useCallback(
@@ -287,6 +308,18 @@ export const ShowroomScene = memo(function ShowroomScene({
         WebGL rendering is unavailable or paused in this browser context. You can still inspect
         architectural specifications and material finishes across the collection.
       </p>
+      {supported && contextLost && (
+        <button
+          type="button"
+          onClick={() => {
+            disposeAllCachedTextures();
+            setContextLost(false);
+          }}
+          className="mt-5 px-5 py-2.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm uppercase tracking-widest hover:bg-light-primary-container transition-colors cursor-pointer"
+        >
+          Restore 3D Showroom
+        </button>
+      )}
     </div>
   );
 
@@ -296,7 +329,15 @@ export const ShowroomScene = memo(function ShowroomScene({
 
   return (
     <WebGLErrorBoundary fallback={fallbackView}>
-      <div className="w-full h-full relative">
+      <div
+        className="w-full h-full relative"
+        onPointerLeave={() => {
+          document.body.style.cursor = 'default';
+          onHoverChange(null);
+          onHoverPlaced(null);
+          onHoverSurface(null);
+        }}
+      >
         <Canvas
           frameloop={frameloopActive ? 'always' : 'never'}
           shadows={isSoftwareGl ? false : perfTier.isLowTier ? true : 'soft'}
@@ -315,6 +356,7 @@ export const ShowroomScene = memo(function ShowroomScene({
           }}
           onCreated={({ gl }) => {
             gl.outputColorSpace = THREE.SRGBColorSpace;
+            canvasCleanupRef.current?.();
             const canvas = gl.domElement;
             const handleLost = (e: Event) => {
               e.preventDefault();
@@ -325,40 +367,43 @@ export const ShowroomScene = memo(function ShowroomScene({
             };
             canvas.addEventListener('webglcontextlost', handleLost);
             canvas.addEventListener('webglcontextrestored', handleRestored);
+            canvasCleanupRef.current = () => {
+              canvas.removeEventListener('webglcontextlost', handleLost);
+              canvas.removeEventListener('webglcontextrestored', handleRestored);
+            };
           }}
         >
           <color attach="background" args={['#EFE9DF']} />
           <fog attach="fog" args={['#EFE9DF', 9.5, 22]} />
 
-          <Suspense fallback={null}>
-            <LightingRig
-              isSoftwareGl={isSoftwareGl}
-              shadowMapSize={perfTier.shadowMapSize}
-              activeRoom={activeRoom}
-              lightingPreset={lightingPreset}
-              coveColorOverride={roomConfig.coveColor}
-            />
-            <CameraRig
-              cameraGoal={cameraGoal}
-              isSoftwareGl={isSoftwareGl || perfTier.isLowTier}
-              interactiveEnabled={interactiveEnabled}
-              scrollProgressRef={scrollProgressRef}
-              scrollSyncEnabled={scrollSyncEnabled}
-              cursorSwayEnabled={cursorSwayEnabled}
-              vrMode={vrMode}
-              gyroEnabled={gyroEnabled}
-            />
+          <LightingRig
+            isSoftwareGl={isSoftwareGl}
+            shadowMapSize={perfTier.shadowMapSize}
+            activeRoom={activeRoom}
+            lightingPreset={lightingPreset}
+            coveColorOverride={roomConfig.coveColor}
+          />
+          <CameraRig
+            cameraGoal={cameraGoal}
+            isSoftwareGl={isSoftwareGl || perfTier.isLowTier}
+            interactiveEnabled={interactiveEnabled}
+            scrollProgressRef={scrollProgressRef}
+            scrollSyncEnabled={scrollSyncEnabled}
+            cursorSwayEnabled={cursorSwayEnabled}
+            vrMode={vrMode}
+            gyroEnabled={gyroEnabled}
+          />
 
-            {/* Continuous Editable Architectural Pavilion */}
-            <ArchitecturalRoom
-              isSoftwareGl={isSoftwareGl}
-              lightingPreset={lightingPreset}
-              roomConfig={roomConfig}
-              activeSurface={activeSurface}
-              hoveredSurface={hoveredSurface}
-              onSelectSurface={onSelectSurface}
-              onHoverSurface={onHoverSurface}
-            />
+          {/* Continuous Editable Architectural Pavilion */}
+          <ArchitecturalRoom
+            isSoftwareGl={isSoftwareGl}
+            lightingPreset={lightingPreset}
+            roomConfig={roomConfig}
+            activeSurface={activeSurface}
+            hoveredSurface={hoveredSurface}
+            onSelectSurface={onSelectSurface}
+            onHoverSurface={onHoverSurface}
+          />
 
             {/* Room 01: Living Room */}
             {activeRoom === 'living' && (
@@ -401,49 +446,57 @@ export const ShowroomScene = memo(function ShowroomScene({
               </group>
             )}
 
-            {/* Room 02: Bedroom (lazy chunk loaded only on room switch) */}
+            {/* Room 02: Bedroom (isolated Suspense so room & lighting never unmount while chunk loads) */}
             {activeRoom === 'bedroom' && (
-              <group position={[bedT.x, 0, bedT.z]} rotation={[0, bedT.rotY, 0]}>
-                <BedroomSuite
-                  selectedId={selectedProductId}
-                  hoveredId={hoveredProductId}
-                  finishes={finishes}
-                  rugColor={roomConfig.rugColor}
-                  onSelect={onSelectProduct}
-                  onHoverChange={onHoverChange}
-                  onSelectRug={handleSelectRug}
-                  onHoverRug={handleHoverRug}
-                />
-              </group>
+              <Suspense fallback={null}>
+                <group position={[bedT.x, 0, bedT.z]} rotation={[0, bedT.rotY, 0]}>
+                  <BedroomSuite
+                    selectedId={selectedProductId}
+                    hoveredId={hoveredProductId}
+                    finishes={finishes}
+                    rugColor={roomConfig.rugColor}
+                    onSelect={onSelectProduct}
+                    onHoverChange={onHoverChange}
+                    onSelectRug={handleSelectRug}
+                    onHoverRug={handleHoverRug}
+                  />
+                </group>
+              </Suspense>
             )}
 
-            {/* Room 03: Dining Room (lazy chunk loaded only on room switch) */}
+            {/* Room 03: Dining Room (isolated Suspense so room & lighting never unmount while chunk loads) */}
             {activeRoom === 'dining' && (
-              <group position={[diningTableT.x, 0, diningTableT.z]} rotation={[0, diningTableT.rotY, 0]}>
-                <DiningSuite
-                  selectedId={selectedProductId}
-                  hoveredId={hoveredProductId}
-                  finishes={finishes}
-                  rugColor={roomConfig.rugColor}
-                  onSelect={onSelectProduct}
-                  onHoverChange={onHoverChange}
-                  onSelectRug={handleSelectRug}
-                  onHoverRug={handleHoverRug}
-                />
-              </group>
+              <Suspense fallback={null}>
+                <group position={[diningTableT.x, 0, diningTableT.z]} rotation={[0, diningTableT.rotY, 0]}>
+                  <DiningSuite
+                    selectedId={selectedProductId}
+                    hoveredId={hoveredProductId}
+                    finishes={finishes}
+                    rugColor={roomConfig.rugColor}
+                    onSelect={onSelectProduct}
+                    onHoverChange={onHoverChange}
+                    onSelectRug={handleSelectRug}
+                    onHoverRug={handleHoverRug}
+                  />
+                </group>
+              </Suspense>
             )}
 
-            {/* Extra User-Added Furniture Pieces in Active Room (lazy chunk loaded when added) */}
-            {activePlacedItems.map((item) => (
-              <PlaceableFurnitureMesh
-                key={item.instanceId}
-                item={item}
-                isSelected={selectedPlacedId === item.instanceId}
-                isHovered={hoveredPlacedId === item.instanceId}
-                onSelect={onSelectPlaced}
-                onHoverChange={onHoverPlaced}
-              />
-            ))}
+            {/* Extra User-Added Furniture Pieces in Active Room */}
+            {activePlacedItems.length > 0 && (
+              <Suspense fallback={null}>
+                {activePlacedItems.map((item) => (
+                  <PlaceableFurnitureMesh
+                    key={item.instanceId}
+                    item={item}
+                    isSelected={selectedPlacedId === item.instanceId}
+                    isHovered={hoveredPlacedId === item.instanceId}
+                    onSelect={onSelectPlaced}
+                    onHoverChange={onHoverPlaced}
+                  />
+                ))}
+              </Suspense>
+            )}
 
             <HotspotProjector
               anchors={hotspotAnchors}
@@ -455,9 +508,12 @@ export const ShowroomScene = memo(function ShowroomScene({
               anchors={calloutAnchors}
               enabled={showHotspots && !vrMode && frameloopActive}
             />
-            {vrMode && <StereoscopicRenderer ipdMm={vrIpdMm} />}
+            {vrMode && (
+              <Suspense fallback={null}>
+                <StereoscopicRenderer ipdMm={vrIpdMm} />
+              </Suspense>
+            )}
             <SceneReadyNotifier onReady={onSceneReady} />
-          </Suspense>
         </Canvas>
       </div>
     </WebGLErrorBoundary>

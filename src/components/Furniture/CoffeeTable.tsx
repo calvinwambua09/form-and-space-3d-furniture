@@ -69,6 +69,7 @@ export const CoffeeTable = memo(function CoffeeTable({
   const emissiveIntensity = isSelected ? 0.3 : isHovered ? 0.18 : 0;
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 5) return;
     e.stopPropagation();
     onSelect(productId);
   };

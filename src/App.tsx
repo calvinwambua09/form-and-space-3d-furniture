@@ -213,20 +213,39 @@ export default function App() {
     return soundscapePromiseRef.current;
   }, []);
 
+  const createGestureAudioContext = (): AudioContext | undefined => {
+    if (soundscapeRef.current || typeof window === 'undefined') return undefined;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return undefined;
+    const ctx = new AudioCtx();
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+    return ctx;
+  };
+
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const idleId = window.setTimeout(() => {
+      void getSoundscape();
+    }, 1200);
     return () => {
+      window.clearTimeout(idleId);
       soundscapeRef.current?.dispose();
       soundscapeRef.current = null;
       soundscapePromiseRef.current = null;
     };
-  }, []);
+  }, [getSoundscape]);
 
   const startShowroomAudioIfAllowed = useCallback(async () => {
     if (userToggledMuteRef.current) return;
+    const gestureCtx = createGestureAudioContext();
     const engine = await getSoundscape();
     engine.setMode(soundscapeMode);
     engine.setPianoVolume(pianoVolume);
-    const active = await engine.setMuted(false);
+    const active = await engine.setMuted(false, gestureCtx);
     if (active) {
       setIsMuted(false);
     }
@@ -235,11 +254,12 @@ export default function App() {
   const handleToggleMute = useCallback(async () => {
     userToggledMuteRef.current = true;
     const nextMuted = !isMuted;
+    const gestureCtx = nextMuted ? undefined : createGestureAudioContext();
     setIsMuted(nextMuted);
     const engine = await getSoundscape();
     engine.setMode(soundscapeMode);
     engine.setPianoVolume(pianoVolume);
-    const active = await engine.setMuted(nextMuted);
+    const active = await engine.setMuted(nextMuted, gestureCtx);
     if (!nextMuted && !active) {
       setIsMuted(true);
     }
@@ -248,11 +268,12 @@ export default function App() {
   const handleChangeSoundscapeMode = useCallback(
     async (mode: SoundscapeMode) => {
       setSoundscapeMode(mode);
+      const gestureCtx = isMuted ? createGestureAudioContext() : undefined;
       const engine = await getSoundscape();
       engine.setMode(mode);
       if (isMuted) {
         userToggledMuteRef.current = true;
-        const active = await engine.setMuted(false);
+        const active = await engine.setMuted(false, gestureCtx);
         if (active) {
           setIsMuted(false);
         }
@@ -265,6 +286,7 @@ export default function App() {
     async (volume: number) => {
       const clamped = Math.max(0, Math.min(1, volume));
       setPianoVolume(clamped);
+      const gestureCtx = clamped > 0 && isMuted ? createGestureAudioContext() : undefined;
       const engine = await getSoundscape();
       engine.setPianoVolume(clamped);
       if (clamped > 0 && soundscapeMode !== 'piano') {
@@ -273,7 +295,7 @@ export default function App() {
       }
       if (clamped > 0 && isMuted) {
         userToggledMuteRef.current = true;
-        const active = await engine.setMuted(false);
+        const active = await engine.setMuted(false, gestureCtx);
         if (active) {
           setIsMuted(false);
         }
@@ -579,14 +601,20 @@ export default function App() {
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-8">
             <a
               href="#home"
-              onClick={handleExitToHero}
+              onClick={(e) => {
+                e.preventDefault();
+                handleExitToHero();
+              }}
               className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors"
             >
               Home
             </a>
             <a
               href="#showroom"
-              onClick={handleEnterShowroom}
+              onClick={(e) => {
+                e.preventDefault();
+                handleEnterShowroom();
+              }}
               className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors"
             >
               Showroom

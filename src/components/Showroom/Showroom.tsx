@@ -330,10 +330,33 @@ export function Showroom({
       },
     });
 
+    const rafId = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+
     return () => {
+      cancelAnimationFrame(rafId);
       trigger.kill();
     };
   }, [storyTrackActive]);
+
+  // Recalculate downstream ScrollTrigger positions when Showroom exits story track height
+  useEffect(() => {
+    if (storyTrackActive) return;
+    const rafId = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [storyTrackActive]);
+
+  // Reset hover states and cursor whenever active room changes
+  useEffect(() => {
+    document.body.style.cursor = 'default';
+    setHoveredProductId(null);
+    setHoveredPlacedId(null);
+    setHoveredSurface(null);
+    setHoveredCalloutSurface(null);
+  }, [activeRoom]);
 
   const mountedCameraSyncRef = useRef(false);
 
@@ -537,6 +560,7 @@ export function Showroom({
 
   const handleResetCamera = useCallback(() => {
     onSelectProduct(null);
+    setSelectedPlacedId(null);
     const view = inShowroomMode
       ? ROOM_SCENES[activeRoom].cameraView
       : activeRoom === 'living'
@@ -598,6 +622,11 @@ export function Showroom({
       }
     } else {
       setGyroEnabled(false);
+      try {
+        screen.orientation?.unlock?.();
+      } catch {
+        // Ignore on unsupported browsers
+      }
       if (document.fullscreenElement) {
         try {
           await document.exitFullscreen();
@@ -843,12 +872,12 @@ export function Showroom({
           !addFurnitureOpen &&
           !isFullscreen &&
           sceneReady && (
-            <div className="absolute bottom-6 right-4 sm:right-6 lg:right-12 z-30 flex flex-wrap items-center justify-end gap-2">
+            <div className="absolute bottom-3 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:right-6 lg:right-12 z-30 flex flex-wrap items-center justify-start sm:justify-end gap-2">
               <MagneticButton
                 type="button"
                 strength={0.2}
                 onClick={() => setAddFurnitureOpen(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
                   add_box
@@ -860,7 +889,7 @@ export function Showroom({
                 type="button"
                 strength={0.2}
                 onClick={() => handleSelectSurface('allWalls')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
                   format_paint
@@ -896,6 +925,16 @@ export function Showroom({
                         : 'Room Tone'}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeSoundscapeMode(soundscapeMode === 'piano' ? 'room' : 'piano')
+                  }
+                  title="Switch between Soft Piano and Ambient Room Tone"
+                  className="border-l border-white/20 pl-2 font-mono text-mono-sm text-white/80 hover:text-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {soundscapeMode === 'piano' ? 'Piano' : 'Room'}
+                </button>
                 <label className="inline-flex items-center gap-1.5 border-l border-white/20 pl-2 font-mono text-mono-sm text-white/75 whitespace-nowrap">
                   <span>Vol</span>
                   <input
@@ -919,7 +958,7 @@ export function Showroom({
                 strength={0.2}
                 onClick={handleToggleVrMode}
                 aria-pressed={vrMode}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
                   vrpano

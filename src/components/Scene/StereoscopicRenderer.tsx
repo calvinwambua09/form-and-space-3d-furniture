@@ -36,7 +36,8 @@ export function StereoscopicRenderer({ ipdMm }: StereoscopicRendererProps) {
   }, [gl, get]);
 
   useFrame(({ gl: renderer, scene, camera: activeCam, size: viewSize }) => {
-    const halfWidth = viewSize.width / 2;
+    const halfWidth = Math.floor(viewSize.width / 2);
+    const rightWidth = viewSize.width - halfWidth;
     const height = viewSize.height;
 
     if (activeCam instanceof THREE.PerspectiveCamera) {
@@ -56,8 +57,8 @@ export function StereoscopicRenderer({ ipdMm }: StereoscopicRendererProps) {
     renderer.render(scene, stereoCamera.cameraL);
 
     // Right eye viewport
-    renderer.setScissor(halfWidth, 0, halfWidth, height);
-    renderer.setViewport(halfWidth, 0, halfWidth, height);
+    renderer.setScissor(halfWidth, 0, rightWidth, height);
+    renderer.setViewport(halfWidth, 0, rightWidth, height);
     renderer.render(scene, stereoCamera.cameraR);
 
     renderer.setScissorTest(false);

@@ -48,15 +48,17 @@ export class AmbientSoundscape {
   private isInitialized = false;
   private isDisposed = false;
 
-  private init() {
+  private init(externalCtx?: AudioContext) {
     if (this.isInitialized || this.isDisposed || typeof window === 'undefined') return;
 
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
+    let ctx = externalCtx ?? null;
+    if (!ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      ctx = new AudioCtx();
+    }
     this.ctx = ctx;
 
     const masterGain = ctx.createGain();
@@ -355,11 +357,13 @@ export class AmbientSoundscape {
     }
   }
 
-  public async setMuted(muted: boolean): Promise<boolean> {
+  public async setMuted(muted: boolean, externalCtx?: AudioContext): Promise<boolean> {
     if (this.isDisposed) return false;
 
     if (!muted && !this.isInitialized) {
-      this.init();
+      this.init(externalCtx);
+    } else if (externalCtx && this.ctx !== externalCtx && externalCtx.state !== 'closed') {
+      void externalCtx.close();
     }
 
     const ctx = this.ctx;
@@ -373,6 +377,8 @@ export class AmbientSoundscape {
         return false;
       }
     }
+
+    if (this.isDisposed) return false;
 
     if (!muted && ctx.state !== 'running') {
       return false;

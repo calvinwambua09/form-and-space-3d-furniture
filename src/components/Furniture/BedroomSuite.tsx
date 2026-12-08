@@ -69,6 +69,7 @@ export const BedroomSuite = memo(function BedroomSuite({
 
   const makeHandlers = (id: ProductId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
+      if (e.delta > 5) return;
       e.stopPropagation();
       onSelect(id);
     },

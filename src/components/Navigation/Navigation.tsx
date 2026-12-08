@@ -72,7 +72,8 @@ export function Navigation({
         <a
           data-nav-item
           href="#home"
-          onClick={() => {
+          onClick={(e) => {
+            e.preventDefault();
             onExitToHero();
             setMobileOpen(false);
           }}
@@ -88,8 +89,11 @@ export function Navigation({
               data-nav-item
               key={link.label}
               href={link.href}
-              onClick={() => {
-                if (link.action) link.action();
+              onClick={(e) => {
+                if (link.action) {
+                  e.preventDefault();
+                  link.action();
+                }
               }}
               className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue rounded-sm"
             >
@@ -174,9 +178,12 @@ export function Navigation({
               <a
                 key={link.label}
                 href={link.href}
-                onClick={() => {
+                onClick={(e) => {
                   setMobileOpen(false);
-                  if (link.action) link.action();
+                  if (link.action) {
+                    e.preventDefault();
+                    link.action();
+                  }
                 }}
                 className="px-3 py-2.5 rounded-sm font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
               >

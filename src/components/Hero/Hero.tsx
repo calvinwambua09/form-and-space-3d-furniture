@@ -89,7 +89,7 @@ export function Hero({
           scrollContainerRef.current = node;
         }
       }}
-      className="absolute inset-0 z-20 flex items-end pb-14 sm:pb-20 pt-28 pointer-events-none transition-opacity duration-150"
+      className="absolute inset-0 z-20 flex items-end pb-36 sm:pb-32 lg:pb-24 pt-28 pointer-events-none transition-opacity duration-150"
     >
       {/* Subtle bottom-left architectural legibility scrim keeping the 3D sofa and table crisp */}
       <div

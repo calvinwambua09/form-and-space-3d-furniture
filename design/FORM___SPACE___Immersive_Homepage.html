@@ -1,0 +1,490 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FORM &amp; SPACE — Redefine Your Space</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="50a9a32d6daaa0f2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent-blue': '#38BDF8',
+        'accent-blue-glow': '#7BD0FF',
+        'light-primary': '#140F0C',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2A2420',
+        'light-on-primary-container': '#ECE0DA',
+        'light-secondary': '#6B5C49',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F4DFC7',
+        'light-on-secondary-container': '#3A2E1E',
+        'light-tertiary': '#004C69',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#E3F3FF',
+        'light-on-tertiary-container': '#001E2C',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#FCF9F4',
+        'light-on-background': '#1C1C19',
+        'light-surface': '#FCF9F4',
+        'light-surface-dim': '#DCDAD5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE8',
+        'light-surface-container-high': '#EBE8E3',
+        'light-surface-container-highest': '#E5E2DD',
+        'light-on-surface': '#1C1C19',
+        'light-surface-variant': '#EDE0D9',
+        'light-on-surface-variant': '#4D4540',
+        'light-outline': '#7F756F',
+        'light-outline-variant': '#D0C4BD',
+        'light-inverse-surface': '#31302D',
+        'light-inverse-on-surface': '#F3F0EB',
+        'light-inverse-primary': '#CFC4BE',
+        'dark-primary': '#CFC4BE',
+        'dark-on-primary': '#362F2B',
+        'dark-primary-container': '#2A2420',
+        'dark-on-primary-container': '#ECE0DA',
+        'dark-secondary': '#D7C4AC',
+        'dark-on-secondary': '#3A2E1E',
+        'dark-secondary-container': '#524533',
+        'dark-on-secondary-container': '#F4DFC7',
+        'dark-tertiary': '#7BD0FF',
+        'dark-on-tertiary': '#00354A',
+        'dark-tertiary-container': '#00293A',
+        'dark-on-tertiary-container': '#C4E7FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-surface-dim': '#131411',
+        'dark-surface-bright': '#3A3936',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-surface-container-highest': '#353532',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-variant': '#4D4540',
+        'dark-on-surface-variant': '#D0C4BD',
+        'dark-outline': '#998F88',
+        'dark-outline-variant': '#4D4540',
+        'dark-inverse-surface': '#E5E2DD',
+        'dark-inverse-on-surface': '#31302D',
+        'dark-inverse-primary': '#655D58',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '96px',
+        'page-margin': '48px',
+      },
+      fontFamily: {
+        'display': ['"Playfair"', 'sans-serif'],
+        'headline': ['"Playfair"', 'sans-serif'],
+        'title': ['"Poppins"', 'sans-serif'],
+        'body': ['"Poppins"', 'sans-serif'],
+        'label': ['"Poppins"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '76px', letterSpacing: '-1.5px', fontWeight: '500' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-lg': ['52px', { lineHeight: '58px', letterSpacing: '-1px', fontWeight: '500' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'body-lg': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '1.4px', fontWeight: '500' }],
+        'label-md': ['11px', { lineHeight: '16px', letterSpacing: '1.2px', fontWeight: '500' }],
+        'label-sm': ['10px', { lineHeight: '14px', letterSpacing: '1.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '350ms',
+        'surface-exit': '200ms',
+        'camera-glide': '600ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'camera-glide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+        'camera-glide': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair:wght@400;500;600&amp;family=Poppins:wght@300;400;500;600&amp;family=Source+Code+Pro:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    @keyframes scrollLine {
+      0% { transform: translateY(-100%); opacity: 0; }
+      40% { opacity: 1; }
+      100% { transform: translateY(100%); opacity: 0; }
+    }
+    @keyframes hotspotPulse {
+      0%, 100% { transform: scale(1); opacity: 0.75; }
+      50% { transform: scale(1.6); opacity: 0; }
+    }
+    .animate-scroll-line { animation: scrollLine 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .animate-hotspot-ring { animation: hotspotPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-scroll-line, .animate-hotspot-ring { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Minimal Floating Navigation -->
+    <header class="fixed top-0 inset-x-0 z-50 px-4 sm:px-6 lg:px-12 pt-4 sm:pt-6 pointer-events-none">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 px-5 py-3 rounded-md bg-light-surface-container-lowest/75 backdrop-blur-md border border-light-outline-variant/50 pointer-events-auto">
+        <a href="#top" class="font-display text-title-lg tracking-widest text-light-on-surface uppercase whitespace-nowrap">
+          <span data-design-text-token="title-lg">FORM &amp; SPACE</span>
+        </a>
+
+        <nav aria-label="Primary" class="hidden md:flex items-center gap-8">
+          <a href="#showroom" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">3D Showroom</span>
+          </a>
+          <a href="#collections" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Collections</span>
+          </a>
+          <a href="#planner" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Room Planner</span>
+          </a>
+          <a href="#about" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md">About</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-3">
+          <button type="button" aria-label="Open shopping bag with 2 items" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline-variant/70 bg-light-surface-container-lowest/80 text-light-on-surface hover:border-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue">
+            <span class="material-symbols-outlined text-title-md">shopping_bag</span>
+            <!-- COMPONENT: badge-numeric -->
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm tabular-nums">
+              <span data-design-text-token="mono-sm">2</span>
+            </span>
+          </button>
+
+          <button type="button" aria-label="Toggle navigation menu" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline-variant/70 bg-light-surface-container-lowest/80 text-light-on-surface hover:border-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md">menu</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+
+      <!-- Full-Screen Architectural Hero -->
+      <section class="relative min-h-screen flex items-end pb-14 sm:pb-20 pt-28 overflow-hidden bg-light-surface-dim">
+        <!-- Photorealistic Living Room Scene -->
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDEtIaXC_eRBt5tU_jjEN3Z7x-WW4hRflNOJjIJ60kMMUBKmVPHSyQlt6-O2z9BmcBmmwlykx4XCjLPdS3C9pxzxxiMd_pNnSZiplpUcRHcLcnOiQiC2svYzIVGGY-fAawxpnJwJp-EX-Nhf4xUPjFwXUHhGMQ0vwChOT1QDAcZhG2VyQvYXVJZXr4FT3FishYePAmqPQiQ7s66ko1RSidIydhjy8YypD99tjcz7ntgCm5xxyJQ4ROJIOQ" alt="Sunlit contemporary architectural living room with a curved cream bouclé sofa, natural walnut coffee table, travertine stone surfaces, floor-to-ceiling windows, and subtle blue ceiling lighting accents" class="absolute inset-0 w-full h-full object-cover object-center" data-stitch-original-src="c5ef5a0707304ecc===../../images/hero_living_room.jpg">
+
+        <!-- Subtle Architectural Scrim for Editorial Legibility (keeps furniture unobstructed) -->
+        <div class="absolute inset-0 bg-gradient-to-t from-light-primary/70 via-light-primary/20 to-transparent pointer-events-none"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-light-primary/55 via-light-primary/15 to-transparent pointer-events-none"></div>
+
+        <!-- Floating Product Hotspot on the Curved Bouclé Sofa -->
+        <div class="hidden sm:block absolute left-[46%] md:left-[52%] top-[54%] z-20">
+          <div class="relative flex items-center gap-4">
+            <button id="sofa-hotspot-btn" type="button" aria-expanded="true" aria-controls="sofa-hotspot-card" aria-label="Inspect Lune Curved Sofa in 3D" onclick="toggleHotspot()" class="group relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/90 backdrop-blur-md border border-accent-blue/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue">
+              <span class="absolute inset-0 rounded-full bg-accent-blue/50 animate-hotspot-ring"></span>
+              <!-- COMPONENT: badge-dot -->
+              <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Interactive 3D hotspot" class="relative inline-flex items-center justify-center w-3 h-3 rounded-full bg-accent-blue ring-4 ring-accent-blue/30"></span>
+            </button>
+
+            <!-- Floating Glass Product Hotspot Popover -->
+            <!-- COMPONENT: card-action -->
+            <article id="sofa-hotspot-card" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-72 flex flex-col justify-between rounded-md bg-light-surface-container-lowest/85 backdrop-blur-md border border-light-outline-variant/80 p-5 gap-3 transition-opacity duration-surface-enter">
+              <header class="flex items-start justify-between gap-3">
+                <div>
+                  <span class="font-label text-label-sm uppercase tracking-widest text-light-tertiary" data-design-text-token="label-sm">Hotspot 01 · Sofa</span>
+                  <h3 class="font-title text-title-md text-light-on-surface mt-0.5" data-design-text-token="title-md">Lune Curved Sofa</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Ivory French Bouclé</p>
+                </div>
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">$6,850</span>
+              </header>
+              <div>
+                <p class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">280 × 112 × 74 cm</p>
+              </div>
+              <footer class="pt-1 flex items-center justify-between gap-3">
+                <a href="#showroom" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md uppercase tracking-widest transition-colors duration-state-change hover:bg-light-primary-container">
+                  <span class="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">view_in_ar</span>
+                  <span data-design-text-token="label-md">View in 3D</span>
+                </a>
+                <button type="button" onclick="toggleHotspot()" aria-label="Close hotspot card" class="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md">close</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+        </div>
+
+        <!-- Hero Editorial Content -->
+        <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col md:flex-row md:items-end justify-between gap-10">
+          <div class="max-w-2xl flex flex-col gap-5">
+            <!-- COMPONENT: typography-display -->
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-xl" class="font-display text-display-xl-mobile md:text-display-xl text-light-on-primary tracking-tight text-balance">REDEFINE YOUR SPACE.</h1>
+
+            <!-- COMPONENT: typography-body -->
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-light-surface-container-low max-w-prose text-pretty">Experience furniture beyond the ordinary.</p>
+
+            <div class="pt-2 flex flex-wrap items-center gap-4">
+              <!-- COMPONENT: button-primary -->
+              <a href="#collections" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue active:scale-95">
+                <span data-design-text-token="label-lg">EXPLORE COLLECTION</span>
+              </a>
+
+              <!-- COMPONENT: button-secondary -->
+              <a href="#showroom" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-sm border border-light-surface-container-lowest/60 bg-light-primary/35 backdrop-blur-md text-light-on-primary font-label text-label-lg uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-light-primary/60 hover:border-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue active:scale-95">
+                <span class="material-symbols-outlined text-title-md text-accent-blue" aria-hidden="true">view_in_ar</span>
+                <span data-design-text-token="label-lg">ENTER 3D SHOWROOM</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Subtle Animated Scroll Indicator -->
+          <div class="hidden md:flex flex-col items-center gap-3 pb-1">
+            <span class="font-label text-label-sm uppercase tracking-widest text-light-surface-container-low" data-design-text-token="label-sm">Scroll</span>
+            <div class="w-px h-12 bg-light-surface-container-lowest/30 overflow-hidden relative">
+              <div class="w-full h-6 bg-accent-blue-glow animate-scroll-line"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Curated Collections Grid -->
+      <section id="collections" class="py-16 sm:py-section bg-light-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+            <div class="max-w-xl flex flex-col gap-3">
+              <span class="font-label text-label-md uppercase tracking-widest text-light-secondary" data-design-text-token="label-md">Architectural Editions</span>
+              <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">
+                Sculpted for light, proportion, and quiet permanence.
+              </h2>
+            </div>
+            <a href="#collections" class="inline-flex items-center gap-2 font-label text-label-lg uppercase tracking-widest text-light-on-surface hover:text-light-secondary transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">View All Pieces</span>
+              <span class="material-symbols-outlined text-title-md">arrow_forward</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+            <!-- COMPONENT: card-interactive -->
+            <a href="#collections" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group h-full flex flex-col rounded-md bg-light-surface-container-low border border-light-outline-variant/60 overflow-hidden transition-colors duration-state-change hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue">
+              <div class="aspect-[4/3] w-full bg-light-surface-container overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBaD-yBkqiDsvuLI8gH21f5oJYmwfkopLdMUDEa57nOeQ2DWJVMsBxGLpKeLybdGzA8i5ntXBUePkJnWw0ZVDA1qK0qkjZlg9o_NqgLvB7EWahLNRbw9zAFSv49lL-Pkzu1GE4AcTrFlE3PoADGIBF_JmcbKw7kLrwM51XcB_3pD834ksroSdiMuyZG_-KswYJyeSFT0aLZUs6671zCvIp68xkFYqn7VvbBnTeOka_HQRMEY2994o929zML1Q" alt="Sculptural curved cream bouclé armchair on travertine floor" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105" data-stitch-original-src="705f1eebb550fc60===../../images/collection_seating.jpg">
+              </div>
+              <header class="px-6 pt-5 pb-2 flex items-center justify-between gap-4">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Sculptural Seating</h3>
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant transition-transform duration-state-change group-hover:translate-x-1">arrow_forward</span>
+              </header>
+              <div class="px-6 pb-6 flex-1 flex flex-col justify-between gap-4">
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Curved silhouettes upholstered in tactile ivory French bouclé.</p>
+                <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">14 PIECES · FROM $2,800</span>
+              </div>
+            </a>
+
+            <!-- COMPONENT: card-interactive -->
+            <a href="#collections" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group h-full flex flex-col rounded-md bg-light-surface-container-low border border-light-outline-variant/60 overflow-hidden transition-colors duration-state-change hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue">
+              <div class="aspect-[4/3] w-full bg-light-surface-container overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrB_4nDu8QBKGCvqJIy8pU18pd4KXn0Re0KRvH3z2tHmEdqNXTEMSoJv9qX0t4Z-QGTx8JETTdzOXIxJha7JW065mfxIgP2G7nrrmjIrmL5Gl_Q_ptbDe-pBDc2C_dhz2rN2G7GOjDA4uKHawHrjVCafXtiKemH6Xw72iwoX5KlyETvD8XVQMcBQ4nUCJmH0QlB4NwworRJtlg6ulkZGx2JzGtI8QC23QYf7ct4D6rhxZ3PimN9dVVE6MGVH" alt="Natural smoked walnut coffee table and travertine plinth" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105" data-stitch-original-src="1f1c593e4d2728d9===../../images/collection_tables.jpg">
+              </div>
+              <header class="px-6 pt-5 pb-2 flex items-center justify-between gap-4">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Tables &amp; Plinths</h3>
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant transition-transform duration-state-change group-hover:translate-x-1">arrow_forward</span>
+              </header>
+              <div class="px-6 pb-6 flex-1 flex flex-col justify-between gap-4">
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Low-profile smoked American walnut paired with honed Roman travertine.</p>
+                <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">11 PIECES · FROM $1,950</span>
+              </div>
+            </a>
+
+            <!-- COMPONENT: card-interactive -->
+            <a href="#collections" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group h-full flex flex-col rounded-md bg-light-surface-container-low border border-light-outline-variant/60 overflow-hidden transition-colors duration-state-change hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue">
+              <div class="aspect-[4/3] w-full bg-light-surface-container overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCZQxtSnwII3Rn75O_n5uqlgW0zbK8aGbQtHHkCcC9D6qebW1J1Knv5J3VBJRogURLRyjpOPpc-znLBU0CZ08xtNixkbeSHf8KXmUCJsbTwv5Fedtxeqv4EgP4Jhxea8Q6BgDBo3VbI-JuBukt9Gblc3S6lmkkj8uzoBDs0ZSaLjKZre3iTN2R1tsuPPclzUTdq_sHyfN_d2SYMT33Qltd9X2DuLY3RzAe3SKt33nildXDb3Rm7UkEYgwmxBQk" alt="Minimalist sculptural floor lamp with warm and blue ambient lighting" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105" data-stitch-original-src="a55f0329200cfc03===../../images/collection_lighting.jpg">
+              </div>
+              <header class="px-6 pt-5 pb-2 flex items-center justify-between gap-4">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Atmospheric Light</h3>
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant transition-transform duration-state-change group-hover:translate-x-1">arrow_forward</span>
+              </header>
+              <div class="px-6 pb-6 flex-1 flex flex-col justify-between gap-4">
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Architectural luminaires engineered for warm daylight and cool ambient accents.</p>
+                <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">08 PIECES · FROM $1,400</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive 3D Showroom Preview -->
+      <section id="showroom" class="py-16 sm:py-section bg-light-surface-container-low border-y border-light-outline-variant/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div class="lg:col-span-5 flex flex-col gap-6">
+            <div class="inline-flex items-center gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-accent-blue"></span>
+              <span class="font-label text-label-md uppercase tracking-widest text-light-tertiary" data-design-text-token="label-md">Spatial Visualization</span>
+            </div>
+
+            <h2 class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+              Walk the room before it arrives.
+            </h2>
+
+            <p class="font-body text-body-lg text-light-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              Orbit every curve in real time, shift natural sunlight angles across travertine floors, and test walnut or bouclé finishes inside our photorealistic 3D showroom.
+            </p>
+
+            <div class="grid grid-cols-2 gap-6 py-4 border-y border-light-outline-variant/60">
+              <div>
+                <p class="font-mono text-title-lg text-light-on-surface tabular-nums" data-design-text-token="title-lg">1:1</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Millimeter spatial scale</p>
+              </div>
+              <div>
+                <p class="font-mono text-title-lg text-light-on-surface tabular-nums" data-design-text-token="title-lg">06:00–20:00</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Live daylight simulation</p>
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <!-- COMPONENT: button-with-icon -->
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue">
+                <span class="material-symbols-outlined text-title-md text-accent-blue" aria-hidden="true">view_in_ar</span>
+                <span data-design-text-token="label-lg">LAUNCH 3D SHOWROOM</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <div class="relative rounded-md overflow-hidden border border-light-outline-variant/70 bg-light-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDrIZyzHeCeUBtve19n5HLfRkeseRTYZ2YShLDFO6IYfbzQj3USnG0l6Ig9EPOtdhiD4sEhyOVCeqC38mw-CCS5A5t7IZmIsZflh40Fb9OEedwyDETTmBtdGkw5Ef7CXKAurtQ5yGhqvXFmL69ELnuLDT6n-0-jjl0UoVL3UiznDyvZykmnVljFxYFqmfJTvh6yxoW1UQGkSUg355CX7EKXQx7TNXhh79Tfv7C03WAvBbf0z5jAuu4RVDxDYUk" alt="Interactive 3D architectural showroom visualization with subtle blue spatial grid lines" class="w-full aspect-[16/9] object-cover" data-stitch-original-src="3b612fee88b29ef5===../../images/showroom_3d_preview.jpg">
+              <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-sm bg-light-surface-container-lowest/85 backdrop-blur-md border border-light-outline-variant/60">
+                <div class="flex items-center gap-3">
+                  <span class="w-2.5 h-2.5 rounded-full bg-accent-blue"></span>
+                  <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">LIVING PAVILION 01 · 6.4m × 8.2m</span>
+                </div>
+                <span class="font-label text-label-sm uppercase tracking-widest text-light-tertiary" data-design-text-token="label-sm">Raytraced Preview</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Materiality & Craftsmanship Strip -->
+      <section id="about" class="py-16 sm:py-section bg-light-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+          <div class="max-w-xl mb-12">
+            <span class="font-label text-label-md uppercase tracking-widest text-light-secondary" data-design-text-token="label-md">Material Provenance</span>
+            <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface mt-2 text-balance" data-design-text-token="headline-lg">
+              Honest surfaces that age with the architecture.
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="p-6 rounded-md bg-light-surface-container-low border border-light-outline-variant/50 flex flex-col gap-3">
+              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">MAT-01</span>
+              <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Ivory French Bouclé</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+                Heavyweight looped wool-alpaca weave milled in Normandy for deep acoustic softness and sculptural curve retention.
+              </p>
+            </div>
+
+            <div class="p-6 rounded-md bg-light-surface-container-low border border-light-outline-variant/50 flex flex-col gap-3">
+              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">MAT-02</span>
+              <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Smoked Walnut</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+                Kiln-finished American black walnut hand-rubbed with matte natural oil to preserve open-pore grain depth.
+              </p>
+            </div>
+
+            <div class="p-6 rounded-md bg-light-surface-container-low border border-light-outline-variant/50 flex flex-col gap-3">
+              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">MAT-03</span>
+              <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Honed Travertine</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+                Unfilled Roman silver-beige limestone cut along the vein for architectural plinths and monolithic tabletops.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Minimal Architectural Footer -->
+    <footer class="bg-light-surface-container border-t border-light-outline-variant/60 py-12">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+        <div class="flex flex-col gap-2">
+          <span class="font-display text-title-lg tracking-widest text-light-on-surface uppercase" data-design-text-token="title-lg">FORM &amp; SPACE</span>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Architectural Furniture &amp; 3D Spatial Showroom · Milan &amp; Los Angeles</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-8">
+          <a href="#showroom" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">3D Showroom</a>
+          <a href="#collections" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">Collections</a>
+          <a href="#planner" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">Room Planner</a>
+          <a href="#about" class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">About</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    function toggleHotspot() {
+      var card = document.getElementById('sofa-hotspot-card');
+      var btn = document.getElementById('sofa-hotspot-btn');
+      if (!card || !btn) return;
+      var isHidden = card.classList.contains('hidden');
+      if (isHidden) {
+        card.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        card.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
+  </script>
+
+
+</body></html>

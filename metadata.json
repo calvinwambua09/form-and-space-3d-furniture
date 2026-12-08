@@ -1,0 +1,6 @@
+{
+  "name": "FORM & SPACE",
+  "description": "Architectural Furniture & 3D Spatial Showroom — Redefine your space with sculptural bouclé seating, smoked walnut tables, honed travertine plinths, and an interactive 1:1 3D showroom.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

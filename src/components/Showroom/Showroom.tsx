@@ -1,0 +1,1052 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import {
+  ARCHITECTURAL_CALLOUTS,
+  DEFAULT_ROOM_CUSTOMIZATION,
+  HERO_CAMERA_VIEW,
+  PLACEABLE_FURNITURE_CATALOG,
+  ROOM_SCENES,
+  ROOM_SURFACE_LABELS,
+  SHOWROOM_PRODUCTS,
+  type ArchitecturalCalloutId,
+  type FinishId,
+  type FurnitureTransform,
+  type LightingPresetId,
+  type PlaceableFurnitureKey,
+  type PlacedFurnitureItem,
+  type ProductId,
+  type RoomCustomization,
+  type RoomId,
+  type RoomSurfaceId,
+} from '../../data/showroomCatalog';
+import { Hero } from '../Hero/Hero';
+import { ProductHotspot } from '../ProductHotspot/ProductHotspot';
+import { ProductPanel } from '../ProductPanel/ProductPanel';
+import {
+  ShowroomScene,
+  type CalloutAnchorMap,
+  type HotspotAnchorMap,
+} from '../Scene/ShowroomScene';
+import type { CameraGoal } from '../Scene/CameraRig';
+import { AmbientSoundscape } from '../../audio/ambientSoundscape';
+import { MagneticButton } from '../Motion/MagneticButton';
+import { LightingMenu } from './LightingMenu';
+import { RoomEditorPanel } from './RoomEditorPanel';
+import { ArchitecturalCallout } from './ArchitecturalCallout';
+import { AddFurnitureMenu } from './AddFurnitureMenu';
+import { PlacedPiecePanel } from './PlacedPiecePanel';
+
+gsap.registerPlugin(ScrollTrigger);
+
+interface ShowroomProps {
+  activeRoom: RoomId;
+  onSelectRoom: (room: RoomId) => void;
+  inShowroomMode: boolean;
+  onEnterShowroom: () => void;
+  onExploreCollection: () => void;
+  selectedProductId: ProductId | null;
+  onSelectProduct: (id: ProductId | null) => void;
+  finishes: Record<ProductId, FinishId>;
+  onSelectFinish: (productId: ProductId, finishId: FinishId) => void;
+  resetSignal: number;
+}
+
+const ROOM_ORDER: RoomId[] = ['living', 'bedroom', 'dining'];
+
+const HOTSPOT_PRODUCT_IDS: ProductId[] = [
+  'lune-sofa',
+  'walnut-table',
+  'atelier-bed',
+  'travertine-nightstand',
+  'monolith-dining-table',
+  'curved-dining-chairs',
+  'halo-pendant',
+];
+
+const ROOM_DOCK_ITEMS: Record<RoomId, Array<{ id: ProductId; label: string }>> = {
+  living: [
+    { id: 'lune-sofa', label: 'Curved Sofa' },
+    { id: 'walnut-table', label: 'Coffee Table' },
+    { id: 'ceramic-decor', label: 'Vase & Books' },
+    { id: 'indoor-plant', label: 'Olive Planter' },
+    { id: 'wall-art', label: 'Wall Art' },
+  ],
+  bedroom: [
+    { id: 'atelier-bed', label: 'Platform Bed' },
+    { id: 'travertine-nightstand', label: 'Bedside Plinth' },
+  ],
+  dining: [
+    { id: 'monolith-dining-table', label: 'Dining Table' },
+    { id: 'curved-dining-chairs', label: 'Dining Chairs' },
+    { id: 'halo-pendant', label: 'Halo Luminaire' },
+  ],
+};
+
+export function Showroom({
+  activeRoom,
+  onSelectRoom,
+  inShowroomMode,
+  onEnterShowroom,
+  onExploreCollection,
+  selectedProductId,
+  onSelectProduct,
+  finishes,
+  onSelectFinish,
+  resetSignal,
+}: ShowroomProps) {
+  const scrollSectionRef = useRef<HTMLElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const loaderRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressRef = useRef(0);
+
+  const luneSofaAnchorRef = useRef<HTMLDivElement | null>(null);
+  const walnutTableAnchorRef = useRef<HTMLDivElement | null>(null);
+  const atelierBedAnchorRef = useRef<HTMLDivElement | null>(null);
+  const nightstandAnchorRef = useRef<HTMLDivElement | null>(null);
+  const diningTableAnchorRef = useRef<HTMLDivElement | null>(null);
+  const diningChairsAnchorRef = useRef<HTMLDivElement | null>(null);
+  const haloPendantAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  const hotspotAnchors = useMemo<HotspotAnchorMap>(
+    () => ({
+      'lune-sofa': luneSofaAnchorRef,
+      'walnut-table': walnutTableAnchorRef,
+      'atelier-bed': atelierBedAnchorRef,
+      'travertine-nightstand': nightstandAnchorRef,
+      'monolith-dining-table': diningTableAnchorRef,
+      'curved-dining-chairs': diningChairsAnchorRef,
+      'halo-pendant': haloPendantAnchorRef,
+    }),
+    []
+  );
+
+  const framesCalloutRef = useRef<HTMLDivElement | null>(null);
+  const panellingCalloutRef = useRef<HTMLDivElement | null>(null);
+  const backWallCalloutRef = useRef<HTMLDivElement | null>(null);
+  const floorCalloutRef = useRef<HTMLDivElement | null>(null);
+  const coveCalloutRef = useRef<HTMLDivElement | null>(null);
+
+  const calloutAnchors = useMemo<CalloutAnchorMap>(
+    () => ({
+      frames: framesCalloutRef,
+      panelling: panellingCalloutRef,
+      backWall: backWallCalloutRef,
+      floor: floorCalloutRef,
+      cove: coveCalloutRef,
+    }),
+    []
+  );
+
+  const [sceneReady, setSceneReady] = useState(false);
+  const [loaderDismissed, setLoaderDismissed] = useState(false);
+  const [hoveredProductId, setHoveredProductId] = useState<ProductId | null>(null);
+  const [showHotspots, setShowHotspots] = useState(true);
+  const [dockExpanded, setDockExpanded] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+  const [lightingPreset, setLightingPreset] = useState<LightingPresetId>('morning');
+  const [roomConfig, setRoomConfig] = useState<RoomCustomization>(DEFAULT_ROOM_CUSTOMIZATION);
+  const [roomEditorOpen, setRoomEditorOpen] = useState(false);
+  const [addFurnitureOpen, setAddFurnitureOpen] = useState(false);
+  const [activeSurface, setActiveSurface] = useState<RoomSurfaceId>('allWalls');
+  const [hoveredSurface, setHoveredSurface] = useState<RoomSurfaceId | null>(null);
+  const [hoveredCalloutSurface, setHoveredCalloutSurface] = useState<RoomSurfaceId | null>(null);
+  const [furnitureTransforms, setFurnitureTransforms] = useState<
+    Partial<Record<ProductId, FurnitureTransform>>
+  >({});
+  const [placedItems, setPlacedItems] = useState<PlacedFurnitureItem[]>([]);
+  const [selectedPlacedId, setSelectedPlacedId] = useState<string | null>(null);
+  const [hoveredPlacedId, setHoveredPlacedId] = useState<string | null>(null);
+  const [scrollUiProgress, setScrollUiProgress] = useState(0);
+  const [isDesktopStory, setIsDesktopStory] = useState(false);
+
+  const soundscapeRef = useRef<AmbientSoundscape | null>(null);
+  const userToggledMuteRef = useRef(false);
+  const prevRoomRef = useRef<RoomId>(activeRoom);
+  const nextPlacedIdRef = useRef(1);
+
+  const [cameraGoal, setCameraGoal] = useState<CameraGoal>({
+    position: HERO_CAMERA_VIEW.position,
+    target: HERO_CAMERA_VIEW.target,
+    nonce: 0,
+  });
+
+  // Track desktop vs mobile + reduced motion for Scroll Storytelling track height
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mqDesktop = window.matchMedia('(min-width: 768px)');
+    const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => {
+      setIsDesktopStory(mqDesktop.matches && !mqMotion.matches);
+    };
+    update();
+    mqDesktop.addEventListener('change', update);
+    mqMotion.addEventListener('change', update);
+    return () => {
+      mqDesktop.removeEventListener('change', update);
+      mqMotion.removeEventListener('change', update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const engine = new AmbientSoundscape();
+    soundscapeRef.current = engine;
+    return () => {
+      engine.dispose();
+      soundscapeRef.current = null;
+    };
+  }, []);
+
+  // Animation 1: Fade out loading curtain cleanly once first 3D frame renders
+  useEffect(() => {
+    if (!sceneReady || loaderDismissed) return;
+    const el = loaderRef.current;
+    if (!el || typeof window === 'undefined') {
+      setLoaderDismissed(true);
+      return;
+    }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      setLoaderDismissed(true);
+      return;
+    }
+
+    const tween = gsap.to(el, {
+      opacity: 0,
+      duration: 0.65,
+      ease: 'power2.out',
+      onComplete: () => setLoaderDismissed(true),
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [sceneReady, loaderDismissed]);
+
+  // Animation 3: GSAP ScrollTrigger synchronizing showroom camera with page scrolling
+  const storyTrackActive = isDesktopStory && !inShowroomMode && !selectedProductId && !isFullscreen;
+
+  useEffect(() => {
+    if (!storyTrackActive || !scrollSectionRef.current) {
+      scrollProgressRef.current = 0;
+      setScrollUiProgress(0);
+      return;
+    }
+
+    const trigger = ScrollTrigger.create({
+      trigger: scrollSectionRef.current,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: true,
+      onUpdate: (self) => {
+        scrollProgressRef.current = self.progress;
+        setScrollUiProgress(self.progress);
+      },
+    });
+
+    return () => {
+      trigger.kill();
+    };
+  }, [storyTrackActive]);
+
+  const mountedCameraSyncRef = useRef(false);
+
+  // Animation 5 & Showroom Mode Transitions: Camera goal sync across Hero, Showroom, Rooms, and Collection Inspect
+  useEffect(() => {
+    if (!mountedCameraSyncRef.current) {
+      mountedCameraSyncRef.current = true;
+      prevRoomRef.current = activeRoom;
+      return;
+    }
+
+    const roomChanged = prevRoomRef.current !== activeRoom;
+    prevRoomRef.current = activeRoom;
+
+    if (selectedProductId) {
+      const productView = SHOWROOM_PRODUCTS[selectedProductId].cameraView;
+      setCameraGoal((prev) => ({
+        position: productView.position,
+        target: productView.target,
+        nonce: prev.nonce + 1,
+      }));
+      return;
+    }
+
+    const view =
+      inShowroomMode || roomChanged || activeRoom !== 'living'
+        ? ROOM_SCENES[activeRoom].cameraView
+        : HERO_CAMERA_VIEW;
+
+    setCameraGoal((prev) => ({
+      position: view.position,
+      target: view.target,
+      nonce: prev.nonce + 1,
+    }));
+  }, [activeRoom, inShowroomMode, selectedProductId, resetSignal]);
+
+  // Listen to native fullscreen exit
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleSelectProduct = useCallback(
+    (id: ProductId) => {
+      const product = SHOWROOM_PRODUCTS[id];
+      if (product.room !== activeRoom) {
+        onSelectRoom(product.room);
+      }
+      setRoomEditorOpen(false);
+      setAddFurnitureOpen(false);
+      setSelectedPlacedId(null);
+      onSelectProduct(id);
+      setCameraGoal((prev) => ({
+        position: product.cameraView.position,
+        target: product.cameraView.target,
+        nonce: prev.nonce + 1,
+      }));
+    },
+    [activeRoom, onSelectProduct, onSelectRoom]
+  );
+
+  const handleSelectSurface = useCallback(
+    (surface: RoomSurfaceId) => {
+      onSelectProduct(null);
+      setSelectedPlacedId(null);
+      setAddFurnitureOpen(false);
+      setActiveSurface(surface);
+      setRoomEditorOpen(true);
+    },
+    [onSelectProduct]
+  );
+
+  const handleUpdateRoom = useCallback((patch: Partial<RoomCustomization>) => {
+    setRoomConfig((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleResetRoom = useCallback(() => {
+    setRoomConfig(DEFAULT_ROOM_CUSTOMIZATION);
+    setFurnitureTransforms({});
+  }, []);
+
+  const handleUpdateTransform = useCallback(
+    (productId: ProductId, next: FurnitureTransform) => {
+      setFurnitureTransforms((prev) => ({ ...prev, [productId]: next }));
+    },
+    []
+  );
+
+  const handleAddFurniturePiece = useCallback(
+    (catalogKey: PlaceableFurnitureKey) => {
+      const spec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === catalogKey);
+      if (!spec) return;
+
+      const spawnSpots: Array<[number, number, number]> = [
+        [1.55, 0.55, -0.45],
+        [-1.95, 0.45, 0.55],
+        [1.65, -1.25, -0.6],
+        [-2.05, 1.55, 0.4],
+        [0.45, 1.65, 0],
+      ];
+      const existingCount = placedItems.filter((i) => i.room === activeRoom).length;
+      const spot = spawnSpots[existingCount % spawnSpots.length];
+      const jitter = Math.floor(existingCount / spawnSpots.length) * 0.25;
+
+      const newItem: PlacedFurnitureItem = {
+        instanceId: `placed-${nextPlacedIdRef.current++}`,
+        catalogKey,
+        room: activeRoom,
+        x: spot[0] + jitter,
+        z: spot[1],
+        rotY: spot[2],
+        finishId: spec.defaultFinish,
+      };
+
+      setPlacedItems((prev) => [...prev, newItem]);
+      onSelectProduct(null);
+      setRoomEditorOpen(false);
+      setAddFurnitureOpen(false);
+      setSelectedPlacedId(newItem.instanceId);
+    },
+    [activeRoom, onSelectProduct, placedItems]
+  );
+
+  const handleSelectPlaced = useCallback(
+    (instanceId: string) => {
+      onSelectProduct(null);
+      setRoomEditorOpen(false);
+      setAddFurnitureOpen(false);
+      setSelectedPlacedId(instanceId);
+    },
+    [onSelectProduct]
+  );
+
+  const handleUpdatePlaced = useCallback(
+    (instanceId: string, patch: Partial<PlacedFurnitureItem>) => {
+      setPlacedItems((prev) =>
+        prev.map((item) => (item.instanceId === instanceId ? { ...item, ...patch } : item))
+      );
+    },
+    []
+  );
+
+  const handleDuplicatePlaced = useCallback((source: PlacedFurnitureItem) => {
+    const dup: PlacedFurnitureItem = {
+      ...source,
+      instanceId: `placed-${nextPlacedIdRef.current++}`,
+      x: Math.min(2.3, source.x + 0.45),
+      z: Math.min(2.3, source.z + 0.25),
+    };
+    setPlacedItems((prev) => [...prev, dup]);
+    setSelectedPlacedId(dup.instanceId);
+  }, []);
+
+  const handleRemovePlaced = useCallback((instanceId: string) => {
+    setPlacedItems((prev) => prev.filter((item) => item.instanceId !== instanceId));
+    setSelectedPlacedId((prev) => (prev === instanceId ? null : prev));
+  }, []);
+
+  const handleSwitchRoom = useCallback(
+    (nextRoom: RoomId) => {
+      if (nextRoom === activeRoom && !selectedProductId && !selectedPlacedId) return;
+      onSelectProduct(null);
+      setSelectedPlacedId(null);
+      setHoveredProductId(null);
+      setHoveredPlacedId(null);
+      onSelectRoom(nextRoom);
+      const view = ROOM_SCENES[nextRoom].cameraView;
+      setCameraGoal((prev) => ({
+        position: view.position,
+        target: view.target,
+        nonce: prev.nonce + 1,
+      }));
+    },
+    [activeRoom, onSelectProduct, onSelectRoom, selectedPlacedId, selectedProductId]
+  );
+
+  const handleFocusCamera = useCallback((id: ProductId) => {
+    const product = SHOWROOM_PRODUCTS[id];
+    setCameraGoal((prev) => ({
+      position: product.cameraView.position,
+      target: product.cameraView.target,
+      nonce: prev.nonce + 1,
+    }));
+  }, []);
+
+  const handleResetCamera = useCallback(() => {
+    onSelectProduct(null);
+    const view = inShowroomMode
+      ? ROOM_SCENES[activeRoom].cameraView
+      : activeRoom === 'living'
+        ? HERO_CAMERA_VIEW
+        : ROOM_SCENES[activeRoom].cameraView;
+    setCameraGoal((prev) => ({
+      position: view.position,
+      target: view.target,
+      nonce: prev.nonce + 1,
+    }));
+  }, [activeRoom, inShowroomMode, onSelectProduct]);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    const el = viewportRef.current;
+    if (!el) return;
+    try {
+      if (!document.fullscreenElement) {
+        await el.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      setIsFullscreen((prev) => !prev);
+    }
+  }, []);
+
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
+
+  const handleToggleMute = useCallback(async () => {
+    userToggledMuteRef.current = true;
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    if (soundscapeRef.current) {
+      const active = await soundscapeRef.current.setMuted(nextMuted);
+      if (!nextMuted && !active) {
+        setIsMuted(true);
+      }
+    }
+  }, [isMuted]);
+
+  const handleEnterShowroomWithAudio = useCallback(async () => {
+    if (!userToggledMuteRef.current && isMuted && soundscapeRef.current) {
+      const active = await soundscapeRef.current.setMuted(false);
+      setIsMuted(!active);
+    }
+    onEnterShowroom();
+  }, [isMuted, onEnterShowroom]);
+
+  // Also activate ambient audio if user enters Showroom via Navigation or Inspect 3D unless explicitly muted
+  useEffect(() => {
+    if (!inShowroomMode || userToggledMuteRef.current || !isMuted || !soundscapeRef.current) {
+      return;
+    }
+    void soundscapeRef.current.setMuted(false).then((active) => {
+      if (active) {
+        setIsMuted(false);
+      }
+    });
+  }, [inShowroomMode, isMuted]);
+
+  const activeRoomConfig = ROOM_SCENES[activeRoom];
+  const heroOpacity = storyTrackActive ? Math.max(0, 1 - scrollUiProgress * 2.4) : 1;
+  const storyCaptionOpacity = storyTrackActive
+    ? Math.min(1, Math.max(0, (scrollUiProgress - 0.18) * 2.2))
+    : 0;
+  const storyStep = scrollUiProgress > 0.56 ? 2 : 1;
+
+  return (
+    <section
+      id="showroom"
+      ref={scrollSectionRef}
+      aria-label="Interactive 3D Furniture Showroom"
+      className={`relative w-full bg-[#EFE9DF] ${
+        isFullscreen
+          ? 'fixed inset-0 z-[80] h-screen'
+          : storyTrackActive
+            ? 'h-[185vh]'
+            : 'h-screen min-h-[640px]'
+      }`}
+    >
+      <div
+        ref={viewportRef}
+        className={`w-full overflow-hidden bg-[#EFE9DF] ${
+          isFullscreen
+            ? 'h-full relative'
+            : storyTrackActive
+              ? 'sticky top-0 h-screen'
+              : 'relative h-full'
+        }`}
+      >
+        {/* Live 3D Architectural Pavilion Canvas */}
+        <ShowroomScene
+          activeRoom={activeRoom}
+          lightingPreset={lightingPreset}
+          roomConfig={roomConfig}
+          activeSurface={roomEditorOpen ? activeSurface : null}
+          hoveredSurface={hoveredSurface}
+          furnitureTransforms={furnitureTransforms}
+          placedItems={placedItems}
+          selectedPlacedId={selectedPlacedId}
+          hoveredPlacedId={hoveredPlacedId}
+          cameraGoal={cameraGoal}
+          selectedProductId={selectedProductId}
+          hoveredProductId={hoveredProductId}
+          finishes={finishes}
+          interactiveEnabled={true}
+          showHotspots={showHotspots}
+          hotspotAnchors={hotspotAnchors}
+          calloutAnchors={calloutAnchors}
+          scrollProgressRef={scrollProgressRef}
+          scrollSyncEnabled={
+            !inShowroomMode &&
+            !selectedProductId &&
+            !selectedPlacedId &&
+            !roomEditorOpen &&
+            !addFurnitureOpen
+          }
+          cursorSwayEnabled={
+            !inShowroomMode &&
+            !selectedProductId &&
+            !selectedPlacedId &&
+            !roomEditorOpen &&
+            !addFurnitureOpen &&
+            scrollUiProgress < 0.15
+          }
+          onSelectProduct={handleSelectProduct}
+          onHoverChange={setHoveredProductId}
+          onSelectPlaced={handleSelectPlaced}
+          onHoverPlaced={setHoveredPlacedId}
+          onSelectSurface={handleSelectSurface}
+          onHoverSurface={setHoveredSurface}
+          onSceneReady={handleSceneReady}
+        />
+
+        {/* Projected 3D Hotspots in Main React Tree (filtered by active room) */}
+        {HOTSPOT_PRODUCT_IDS.map((pid) => (
+          <ProductHotspot
+            key={pid}
+            productId={pid}
+            anchorRef={hotspotAnchors[pid]!}
+            isSelected={selectedProductId === pid}
+            isHovered={hoveredProductId === pid}
+            visible={
+              sceneReady && showHotspots && activeRoomConfig.hotspotIds.includes(pid)
+            }
+            onSelect={handleSelectProduct}
+          />
+        ))}
+
+        {/* Projected Subtle Architectural Feature Labels (Fade In on Feature Interaction) */}
+        {ARCHITECTURAL_CALLOUTS.map((callout) => {
+          const active =
+            hoveredSurface === callout.surface ||
+            hoveredCalloutSurface === callout.surface ||
+            (roomEditorOpen &&
+              (activeSurface === callout.surface ||
+                (activeSurface === 'allWalls' && callout.surface === 'backWall')));
+          return (
+            <ArchitecturalCallout
+              key={callout.id}
+              callout={callout}
+              anchorRef={calloutAnchors[callout.id]}
+              isActive={active}
+              visible={sceneReady && showHotspots}
+              onHoverMarker={setHoveredCalloutSurface}
+              onSelectMarker={handleSelectSurface}
+            />
+          );
+        })}
+
+        {/* Loading Curtain with Smooth Fade-Out */}
+        {!loaderDismissed && (
+          <div
+            ref={loaderRef}
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-light-surface text-light-on-surface gap-4"
+          >
+            <span className="font-display text-headline-md tracking-widest uppercase">
+              FORM &amp; SPACE
+            </span>
+            <div className="w-48 h-0.5 bg-light-outline-variant overflow-hidden">
+              <div className="w-1/2 h-full bg-accent-blue animate-pulse" />
+            </div>
+            <span className="font-label text-label-sm uppercase tracking-widest text-light-secondary">
+              Preparing 3D Pavilion…
+            </span>
+          </div>
+        )}
+
+        {/* Hero Overlay */}
+        <Hero
+          visible={
+            !inShowroomMode &&
+            !selectedProductId &&
+            !selectedPlacedId &&
+            !roomEditorOpen &&
+            !addFurnitureOpen
+          }
+          sceneReady={sceneReady}
+          scrollStoryOpacity={heroOpacity}
+          onEnterShowroom={handleEnterShowroomWithAudio}
+          onExploreCollection={onExploreCollection}
+        />
+
+        {/* Animation 3: Scroll Storytelling Architectural Chapter Overlay */}
+        {storyTrackActive && storyCaptionOpacity > 0.02 && (
+          <div
+            style={{ opacity: storyCaptionOpacity }}
+            className="pointer-events-none absolute bottom-10 left-4 sm:left-6 lg:left-12 z-25 max-w-md flex flex-col gap-3"
+          >
+            <div className="pointer-events-auto rounded-md bg-[#140F0C]/88 border border-white/15 px-5 py-4 text-white flex flex-col gap-2.5 shadow-md">
+              <div className="flex items-center justify-between gap-4">
+                <span className="font-mono text-mono-sm text-accent-blue uppercase tracking-widest">
+                  {storyStep === 1 ? '01 · Sculptural Form' : '02 · Pavilion Transitions'}
+                </span>
+                <span className="font-mono text-mono-sm text-white/60 tabular-nums">
+                  {Math.round(scrollUiProgress * 100)}%
+                </span>
+              </div>
+
+              <p className="font-body text-body-sm text-white/90 text-pretty">
+                {storyStep === 1
+                  ? 'Sweeping French bouclé upholstery meets solid American walnut across calibrated spatial proportions.'
+                  : `${activeRoomConfig.title} — glide seamlessly across rooms or enter full orbit mode.`}
+              </p>
+
+              {/* Progress bar */}
+              <div className="w-full h-0.5 bg-white/15 overflow-hidden">
+                <div
+                  className="h-full bg-accent-blue transition-all duration-100"
+                  style={{ width: `${Math.round(scrollUiProgress * 100)}%` }}
+                />
+              </div>
+
+              {/* Room Quick Switcher inside Scroll Story */}
+              <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                {ROOM_ORDER.map((rid) => {
+                  const active = activeRoom === rid;
+                  return (
+                    <button
+                      key={rid}
+                      type="button"
+                      onClick={() => handleSwitchRoom(rid)}
+                      className={`px-2.5 py-1 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-accent-blue text-[#140F0C] font-semibold'
+                          : 'bg-white/10 text-white/80 hover:bg-white/20'
+                      }`}
+                    >
+                      {ROOM_SCENES[rid].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Hero Quick Controls: Add Furniture, Paint Room, Lighting Menu & Ambient Audio (bottom-right) */}
+        {!inShowroomMode &&
+          !selectedProductId &&
+          !selectedPlacedId &&
+          !roomEditorOpen &&
+          !addFurnitureOpen &&
+          !isFullscreen &&
+          sceneReady && (
+            <div className="absolute bottom-6 right-4 sm:right-6 lg:right-12 z-30 flex flex-wrap items-center justify-end gap-2">
+              <MagneticButton
+                type="button"
+                strength={0.2}
+                onClick={() => setAddFurnitureOpen(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                  add_box
+                </span>
+                <span>Add Furniture</span>
+              </MagneticButton>
+
+              <MagneticButton
+                type="button"
+                strength={0.2}
+                onClick={() => handleSelectSurface('allWalls')}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                  format_paint
+                </span>
+                <span>Paint Room</span>
+              </MagneticButton>
+
+              <LightingMenu
+                activePreset={lightingPreset}
+                onSelectPreset={setLightingPreset}
+                variant="hero"
+              />
+
+              <MagneticButton
+                type="button"
+                strength={0.2}
+                onClick={handleToggleMute}
+                aria-pressed={!isMuted}
+                aria-label={isMuted ? 'Unmute ambient room sound' : 'Mute ambient room sound'}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/85 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span
+                  className={`material-symbols-outlined text-body-md ${isMuted ? 'text-white/70' : 'text-accent-blue'}`}
+                  aria-hidden="true"
+                >
+                  {isMuted ? 'volume_off' : 'volume_up'}
+                </span>
+                <span>{isMuted ? 'Sound Off' : 'Ambient On'}</span>
+              </MagneticButton>
+            </div>
+          )}
+
+        {/* Hover Tooltip when hovering 3D furniture, added piece, or paintable room surface */}
+        {hoveredProductId && hoveredProductId !== selectedProductId ? (
+          <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-accent-blue/60 text-white">
+            <span className="font-title text-body-sm">
+              {SHOWROOM_PRODUCTS[hoveredProductId].name}
+            </span>
+            <span className="mx-2 text-white/40" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-mono-sm text-accent-blue tabular-nums">
+              Click to inspect
+            </span>
+          </div>
+        ) : hoveredPlacedId && hoveredPlacedId !== selectedPlacedId ? (
+          <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-accent-blue/60 text-white">
+            <span className="font-title text-body-sm">
+              {(() => {
+                const item = placedItems.find((i) => i.instanceId === hoveredPlacedId);
+                return (
+                  PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === item?.catalogKey)?.name ??
+                  'Added Piece'
+                );
+              })()}
+            </span>
+            <span className="mx-2 text-white/40" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-mono-sm text-accent-blue tabular-nums">
+              Click to move or style
+            </span>
+          </div>
+        ) : hoveredSurface ? (
+          <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-white/30 text-white">
+            <span className="font-title text-body-sm">
+              {ROOM_SURFACE_LABELS[hoveredSurface]}
+            </span>
+            <span className="mx-2 text-white/40" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-mono-sm text-accent-blue tabular-nums">
+              Click to paint / edit
+            </span>
+          </div>
+        ) : null}
+
+        {/* Floating Product Information Panel */}
+        {selectedProductId && (
+          <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+            <ProductPanel
+              productId={selectedProductId}
+              activeFinishId={finishes[selectedProductId]}
+              transform={furnitureTransforms[selectedProductId] ?? { x: 0, z: 0, rotY: 0 }}
+              onSelectFinish={onSelectFinish}
+              onUpdateTransform={handleUpdateTransform}
+              onFocusCamera={handleFocusCamera}
+              onClose={() => onSelectProduct(null)}
+            />
+          </div>
+        )}
+
+        {/* Floating Placed Extra Furniture Inspector */}
+        {selectedPlacedId &&
+          !selectedProductId &&
+          (() => {
+            const activeItem = placedItems.find((i) => i.instanceId === selectedPlacedId);
+            if (!activeItem) return null;
+            return (
+              <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+                <PlacedPiecePanel
+                  item={activeItem}
+                  onUpdate={handleUpdatePlaced}
+                  onDuplicate={handleDuplicatePlaced}
+                  onRemove={handleRemovePlaced}
+                  onClose={() => setSelectedPlacedId(null)}
+                />
+              </div>
+            );
+          })()}
+
+        {/* Floating Room Paint & Surfaces Studio Panel */}
+        {roomEditorOpen && !selectedProductId && !selectedPlacedId && (
+          <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+            <RoomEditorPanel
+              open={roomEditorOpen}
+              activeSurface={activeSurface}
+              roomConfig={roomConfig}
+              onSelectSurface={setActiveSurface}
+              onUpdateRoom={handleUpdateRoom}
+              onResetRoom={handleResetRoom}
+              onClose={() => setRoomEditorOpen(false)}
+            />
+          </div>
+        )}
+
+        {/* Floating Add Furniture Library Drawer */}
+        {addFurnitureOpen && !selectedProductId && !selectedPlacedId && !roomEditorOpen && (
+          <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+            <AddFurnitureMenu
+              open={addFurnitureOpen}
+              activeRoom={activeRoom}
+              placedInRoom={placedItems.filter((i) => i.room === activeRoom)}
+              onAddPiece={handleAddFurniturePiece}
+              onSelectPlaced={handleSelectPlaced}
+              onRemovePlaced={handleRemovePlaced}
+              onClose={() => setAddFurnitureOpen(false)}
+            />
+          </div>
+        )}
+
+        {/* Unified Collapsible Showroom Control Dock with Room Transitions */}
+        {(inShowroomMode ||
+          selectedProductId ||
+          selectedPlacedId ||
+          roomEditorOpen ||
+          addFurnitureOpen ||
+          isFullscreen) && (
+          <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(960px,95vw)] flex flex-col items-center">
+            <button
+              type="button"
+              onClick={() => setDockExpanded((prev) => !prev)}
+              className="pointer-events-auto mb-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-sm bg-[#140F0C]/92 border border-white/15 text-white/90 font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                {dockExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up'}
+              </span>
+              <span>{dockExpanded ? 'Hide Controls' : 'Show Controls'}</span>
+            </button>
+
+            {dockExpanded && (
+              <div className="pointer-events-auto w-full rounded-md bg-[#140F0C]/92 border border-white/15 text-white px-4 py-3 flex flex-col gap-2.5">
+                {/* Top Row: Room Suite Transitions + Utility Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Room suites">
+                    <span className="font-mono text-mono-sm text-white/55 uppercase mr-1">
+                      Room:
+                    </span>
+                    {ROOM_ORDER.map((rid) => {
+                      const active = activeRoom === rid;
+                      return (
+                        <button
+                          key={rid}
+                          type="button"
+                          onClick={() => handleSwitchRoom(rid)}
+                          aria-pressed={active}
+                          className={`px-3 py-1 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'bg-white text-[#140F0C] font-semibold'
+                              : 'bg-white/8 text-white/80 hover:bg-white/16'
+                          }`}
+                        >
+                          {ROOM_SCENES[rid].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectProduct(null);
+                        setSelectedPlacedId(null);
+                        setRoomEditorOpen(false);
+                        setAddFurnitureOpen((prev) => !prev);
+                      }}
+                      aria-pressed={addFurnitureOpen}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        addFurnitureOpen
+                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
+                          : 'border-white/20 text-white/90 hover:border-accent-blue'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                        add_box
+                      </span>
+                      <span>Add Furniture</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectProduct(null);
+                        setSelectedPlacedId(null);
+                        setAddFurnitureOpen(false);
+                        setRoomEditorOpen((prev) => !prev);
+                      }}
+                      aria-pressed={roomEditorOpen}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        roomEditorOpen
+                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
+                          : 'border-white/20 text-white/90 hover:border-accent-blue'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                        format_paint
+                      </span>
+                      <span>Paint Room</span>
+                    </button>
+
+                    <LightingMenu
+                      activePreset={lightingPreset}
+                      onSelectPreset={setLightingPreset}
+                      variant="dock"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={handleToggleMute}
+                      aria-pressed={!isMuted}
+                      aria-label={isMuted ? 'Unmute ambient room sound' : 'Mute ambient room sound'}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        !isMuted
+                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
+                          : 'border-white/20 text-white/75 hover:text-white'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        {isMuted ? 'volume_off' : 'volume_up'}
+                      </span>
+                      <span>{isMuted ? 'Muted' : 'Ambient'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowHotspots((prev) => !prev)}
+                      className={`px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        showHotspots
+                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
+                          : 'border-white/20 text-white/75 hover:text-white'
+                      }`}
+                    >
+                      Hotspots
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResetCamera}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border border-white/20 text-white/90 hover:border-accent-blue font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        restart_alt
+                      </span>
+                      <span>Reset Camera</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleToggleFullscreen}
+                      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm bg-white text-[#140F0C] hover:bg-light-surface-container-low font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
+                      </span>
+                      <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bottom Row: Active Room Pieces */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-mono-sm text-white/55 uppercase mr-1">
+                    Pieces:
+                  </span>
+                  {ROOM_DOCK_ITEMS[activeRoom].map((item) => {
+                    const active = selectedProductId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectProduct(item.id)}
+                        className={`px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'bg-accent-blue text-[#140F0C] font-semibold'
+                            : 'bg-white/10 text-white/85 hover:bg-white/18'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { createWalnutTexture } from '../../three/proceduralTextures';
@@ -19,7 +19,7 @@ function createRoundedStadiumShape(halfW: number, halfD: number, cornerR: number
   return shape;
 }
 
-export function CoffeeTable({
+export const CoffeeTable = memo(function CoffeeTable({
   productId,
   position = [-0.15, 0, 0.65],
   rotation = [0, 0, 0],
@@ -58,12 +58,6 @@ export function CoffeeTable({
     geo.rotateX(-Math.PI / 2);
     return geo;
   }, []);
-
-  useEffect(() => {
-    return () => {
-      walnutTexture.dispose();
-    };
-  }, [walnutTexture]);
 
   useEffect(() => {
     return () => {
@@ -133,4 +127,4 @@ export function CoffeeTable({
       </mesh>
     </group>
   );
-}
+});

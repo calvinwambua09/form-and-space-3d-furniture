@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { createBoucleTexture, createWalnutTexture } from '../../three/proceduralTextures';
@@ -21,7 +21,7 @@ function createRoundedRectShape(width: number, depth: number, radius: number) {
   return shape;
 }
 
-export function CurvedSofa({
+export const CurvedSofa = memo(function CurvedSofa({
   productId,
   position = [-0.2, 0, -1.1],
   rotation = [0, 0, 0],
@@ -55,18 +55,6 @@ export function CurvedSofa({
     () => createWalnutTexture(maxAnisotropy),
     [maxAnisotropy]
   );
-
-  useEffect(() => {
-    return () => {
-      boucleTexture.dispose();
-    };
-  }, [boucleTexture]);
-
-  useEffect(() => {
-    return () => {
-      walnutTexture.dispose();
-    };
-  }, [walnutTexture]);
 
   // Geometries for thick upholstered cushions, curved frame, and padded armrests
   const { seatGeo, backGeo, armGeo, baseGeo } = useMemo(() => {
@@ -254,4 +242,4 @@ export function CurvedSofa({
       </mesh>
     </group>
   );
-}
+});

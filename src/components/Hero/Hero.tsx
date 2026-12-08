@@ -4,27 +4,25 @@ import { MagneticButton } from '../Motion/MagneticButton';
 
 interface HeroProps {
   visible: boolean;
-  sceneReady: boolean;
-  scrollStoryOpacity: number;
   onEnterShowroom: () => void;
   onExploreCollection: () => void;
+  scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 const HEADLINE_WORDS = ['REDEFINE', 'YOUR', 'SPACE.'];
 
 export function Hero({
   visible,
-  sceneReady,
-  scrollStoryOpacity,
   onEnterShowroom,
   onExploreCollection,
+  scrollContainerRef,
 }: HeroProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const introPlayedRef = useRef(false);
 
-  // Animation 1: Staggered headline reveal, supporting copy fade, and CTA introduction
+  // Animation 1: Immediate staggered headline reveal without blocking LCP behind WebGL sceneReady
   useEffect(() => {
-    if (!visible || !sceneReady || introPlayedRef.current) return;
+    if (!visible || introPlayedRef.current) return;
     introPlayedRef.current = true;
 
     const root = rootRef.current;
@@ -79,18 +77,17 @@ export function Hero({
     }, rootRef);
 
     return () => ctx.revert();
-  }, [visible, sceneReady]);
+  }, [visible]);
 
   if (!visible) return null;
 
-  const isScrollFaded = scrollStoryOpacity <= 0.08;
-
   return (
     <div
-      ref={rootRef}
-      style={{
-        opacity: scrollStoryOpacity,
-        pointerEvents: isScrollFaded ? 'none' : undefined,
+      ref={(node) => {
+        rootRef.current = node;
+        if (scrollContainerRef) {
+          scrollContainerRef.current = node;
+        }
       }}
       className="absolute inset-0 z-20 flex items-end pb-14 sm:pb-20 pt-28 pointer-events-none transition-opacity duration-150"
     >
@@ -105,11 +102,7 @@ export function Hero({
       />
 
       <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col md:flex-row md:items-end justify-between gap-8">
-        <div
-          className={`max-w-xl flex flex-col gap-4 ${
-            isScrollFaded ? 'pointer-events-none' : 'pointer-events-auto'
-          }`}
-        >
+        <div className="max-w-xl flex flex-col gap-4 pointer-events-auto">
           <h1 className="font-display text-display-xl-mobile md:text-display-xl text-white tracking-tight text-balance flex flex-wrap gap-x-4 gap-y-1">
             {HEADLINE_WORDS.map((word) => (
               <span key={word} className="inline-block overflow-hidden align-bottom">

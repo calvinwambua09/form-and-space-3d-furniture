@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -12,6 +12,7 @@ import {
 
 interface LightingRigProps {
   isSoftwareGl: boolean;
+  shadowMapSize?: number;
   activeRoom: RoomId;
   lightingPreset: LightingPresetId;
   coveColorOverride?: string;
@@ -25,8 +26,9 @@ const _interiorColor = new THREE.Color();
 const _coveColor = new THREE.Color();
 const _bgColor = new THREE.Color();
 
-export function LightingRig({
+export const LightingRig = memo(function LightingRig({
   isSoftwareGl,
+  shadowMapSize = 2048,
   activeRoom,
   lightingPreset,
   coveColorOverride,
@@ -193,8 +195,8 @@ export function LightingRig({
         intensity={1.9}
         color="#FFF4E0"
         castShadow={!isSoftwareGl}
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={shadowMapSize}
+        shadow-mapSize-height={shadowMapSize}
         shadow-camera-near={1}
         shadow-camera-far={24}
         shadow-camera-left={-6}
@@ -224,4 +226,4 @@ export function LightingRig({
       />
     </>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import {
@@ -21,7 +21,7 @@ interface RoomDecorProps {
   onHoverRug?: (hovering: boolean) => void;
 }
 
-export function RoomDecor({
+export const RoomDecor = memo(function RoomDecor({
   selectedId,
   hoveredId,
   finishes,
@@ -110,15 +110,15 @@ export function RoomDecor({
     return tips;
   }, []);
 
+  const leafGeo = useMemo(() => new THREE.SphereGeometry(1, 8, 6), []);
+
   useEffect(() => {
     return () => {
-      rugTexture.dispose();
-      artTexture.dispose();
-      walnutTexture.dispose();
       vaseGeo.dispose();
+      leafGeo.dispose();
       stemGeometries.forEach((g) => g.dispose());
     };
-  }, [rugTexture, artTexture, walnutTexture, vaseGeo, stemGeometries]);
+  }, [vaseGeo, leafGeo, stemGeometries]);
 
   const makeHandlers = (id: ProductId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
@@ -238,16 +238,16 @@ export function RoomDecor({
           </mesh>
         ))}
 
-        {/* Botanical Olive Leaf Clusters */}
+        {/* Botanical Olive Leaf Clusters (shared geometry) */}
         {leafPlacements.map((leaf, idx) => (
           <mesh
             key={idx}
+            geometry={leafGeo}
             position={leaf.pos}
             rotation={leaf.rot}
             scale={[leaf.scale * 0.12, leaf.scale * 0.02, leaf.scale * 0.24]}
             castShadow
           >
-            <sphereGeometry args={[1, 10, 8]} />
             <meshStandardMaterial
               color={idx % 2 === 0 ? '#5D7052' : '#6F8262'}
               roughness={0.72}
@@ -283,4 +283,4 @@ export function RoomDecor({
       </group>
     </group>
   );
-}
+});

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -17,9 +17,14 @@ import {
 } from './data/showroomCatalog';
 import { Navigation } from './components/Navigation/Navigation';
 import { Showroom } from './components/Showroom/Showroom';
-import { MaterialProvenanceSection } from './components/MaterialProvenanceSection';
 import { MagneticButton } from './components/Motion/MagneticButton';
-import { AmbientSoundscape, type SoundscapeMode } from './audio/ambientSoundscape';
+import type { AmbientSoundscape, SoundscapeMode } from './audio/ambientSoundscape';
+
+const MaterialProvenanceSection = lazy(() =>
+  import('./components/MaterialProvenanceSection').then((m) => ({
+    default: m.MaterialProvenanceSection,
+  }))
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -50,7 +55,7 @@ interface CollectionCardProps {
   onInspect: (productId: ProductId) => void;
 }
 
-function CollectionCard({
+const CollectionCard = memo(function CollectionCard({
   product,
   activeFinishId,
   onSelectFinish,
@@ -178,7 +183,7 @@ function CollectionCard({
       </div>
     </article>
   );
-}
+});
 
 export default function App() {
   const [activeRoom, setActiveRoom] = useState<RoomId>('living');
@@ -193,74 +198,88 @@ export default function App() {
 
   const collectionsSectionRef = useRef<HTMLElement | null>(null);
   const soundscapeRef = useRef<AmbientSoundscape | null>(null);
+  const soundscapePromiseRef = useRef<Promise<AmbientSoundscape> | null>(null);
   const userToggledMuteRef = useRef(false);
 
+  const getSoundscape = useCallback(async (): Promise<AmbientSoundscape> => {
+    if (soundscapeRef.current) return soundscapeRef.current;
+    if (!soundscapePromiseRef.current) {
+      soundscapePromiseRef.current = import('./audio/ambientSoundscape').then((mod) => {
+        const engine = new mod.AmbientSoundscape();
+        soundscapeRef.current = engine;
+        return engine;
+      });
+    }
+    return soundscapePromiseRef.current;
+  }, []);
+
   useEffect(() => {
-    const engine = new AmbientSoundscape();
-    soundscapeRef.current = engine;
     return () => {
-      engine.dispose();
+      soundscapeRef.current?.dispose();
       soundscapeRef.current = null;
+      soundscapePromiseRef.current = null;
     };
   }, []);
 
   const startShowroomAudioIfAllowed = useCallback(async () => {
-    if (userToggledMuteRef.current || !soundscapeRef.current) return;
-    const active = await soundscapeRef.current.setMuted(false);
+    if (userToggledMuteRef.current) return;
+    const engine = await getSoundscape();
+    engine.setMode(soundscapeMode);
+    engine.setPianoVolume(pianoVolume);
+    const active = await engine.setMuted(false);
     if (active) {
       setIsMuted(false);
     }
-  }, []);
+  }, [getSoundscape, pianoVolume, soundscapeMode]);
 
   const handleToggleMute = useCallback(async () => {
     userToggledMuteRef.current = true;
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
-    if (soundscapeRef.current) {
-      const active = await soundscapeRef.current.setMuted(nextMuted);
-      if (!nextMuted && !active) {
-        setIsMuted(true);
-      }
+    const engine = await getSoundscape();
+    engine.setMode(soundscapeMode);
+    engine.setPianoVolume(pianoVolume);
+    const active = await engine.setMuted(nextMuted);
+    if (!nextMuted && !active) {
+      setIsMuted(true);
     }
-  }, [isMuted]);
+  }, [getSoundscape, isMuted, pianoVolume, soundscapeMode]);
 
   const handleChangeSoundscapeMode = useCallback(
     async (mode: SoundscapeMode) => {
       setSoundscapeMode(mode);
-      if (soundscapeRef.current) {
-        soundscapeRef.current.setMode(mode);
-        if (isMuted) {
-          userToggledMuteRef.current = true;
-          const active = await soundscapeRef.current.setMuted(false);
-          if (active) {
-            setIsMuted(false);
-          }
+      const engine = await getSoundscape();
+      engine.setMode(mode);
+      if (isMuted) {
+        userToggledMuteRef.current = true;
+        const active = await engine.setMuted(false);
+        if (active) {
+          setIsMuted(false);
         }
       }
     },
-    [isMuted]
+    [getSoundscape, isMuted]
   );
 
   const handleChangePianoVolume = useCallback(
     async (volume: number) => {
       const clamped = Math.max(0, Math.min(1, volume));
       setPianoVolume(clamped);
-      if (!soundscapeRef.current) return;
-
-      soundscapeRef.current.setPianoVolume(clamped);
+      const engine = await getSoundscape();
+      engine.setPianoVolume(clamped);
       if (clamped > 0 && soundscapeMode !== 'piano') {
         setSoundscapeMode('piano');
-        soundscapeRef.current.setMode('piano');
+        engine.setMode('piano');
       }
       if (clamped > 0 && isMuted) {
         userToggledMuteRef.current = true;
-        const active = await soundscapeRef.current.setMuted(false);
+        const active = await engine.setMuted(false);
         if (active) {
           setIsMuted(false);
         }
       }
     },
-    [isMuted, soundscapeMode]
+    [getSoundscape, isMuted, soundscapeMode]
   );
 
   const handleEnterShowroom = useCallback(() => {
@@ -527,8 +546,23 @@ export default function App() {
           </div>
         </section>
 
-        {/* Material Provenance / About */}
-        <MaterialProvenanceSection />
+        {/* Material Provenance / About (lazy-loaded with structural skeleton fallback) */}
+        <Suspense
+          fallback={
+            <section id="about" className="py-16 sm:py-section bg-light-surface">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-56 rounded-md bg-light-surface-container-low border border-light-outline-variant/40 animate-pulse"
+                  />
+                ))}
+              </div>
+            </section>
+          }
+        >
+          <MaterialProvenanceSection />
+        </Suspense>
       </main>
 
       <footer className="bg-light-surface-container border-t border-light-outline-variant/60 py-12">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { createBoucleTexture, createWalnutTexture } from '../../three/proceduralTextures';
@@ -13,7 +13,7 @@ interface PlaceableFurnitureMeshProps {
   onHoverChange: (instanceId: string | null) => void;
 }
 
-export function PlaceableFurnitureMesh({
+export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
   item,
   isSelected,
   isHovered,
@@ -66,18 +66,6 @@ export function PlaceableFurnitureMesh({
     geo.rotateX(-Math.PI / 2);
     return geo;
   }, []);
-
-  useEffect(() => {
-    return () => {
-      boucleTex.dispose();
-    };
-  }, [boucleTex]);
-
-  useEffect(() => {
-    return () => {
-      walnutTex.dispose();
-    };
-  }, [walnutTex]);
 
   useEffect(() => {
     return () => {
@@ -290,4 +278,4 @@ export function PlaceableFurnitureMesh({
       </group>
     </group>
   );
-}
+});

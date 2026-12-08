@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -21,21 +21,33 @@ import {
 } from '../../data/showroomCatalog';
 import { Hero } from '../Hero/Hero';
 import { ProductHotspot } from '../ProductHotspot/ProductHotspot';
-import { ProductPanel } from '../ProductPanel/ProductPanel';
-import {
-  ShowroomScene,
-  type CalloutAnchorMap,
-  type HotspotAnchorMap,
-} from '../Scene/ShowroomScene';
+import type { CalloutAnchorMap, HotspotAnchorMap } from '../Scene/ShowroomScene';
 import type { CameraGoal } from '../Scene/CameraRig';
 import type { SoundscapeMode } from '../../audio/ambientSoundscape';
 import { MagneticButton } from '../Motion/MagneticButton';
 import { LightingMenu } from './LightingMenu';
-import { RoomEditorPanel } from './RoomEditorPanel';
 import { ArchitecturalCallout } from './ArchitecturalCallout';
-import { AddFurnitureMenu } from './AddFurnitureMenu';
-import { PlacedPiecePanel } from './PlacedPiecePanel';
-import { VrOverlay } from './VrOverlay';
+
+const ShowroomScene = lazy(() =>
+  import('../Scene/ShowroomScene').then((m) => ({ default: m.ShowroomScene }))
+);
+const ProductPanel = lazy(() =>
+  import('../ProductPanel/ProductPanel').then((m) => ({ default: m.ProductPanel }))
+);
+const RoomEditorPanel = lazy(() =>
+  import('./RoomEditorPanel').then((m) => ({ default: m.RoomEditorPanel }))
+);
+const AddFurnitureMenu = lazy(() =>
+  import('./AddFurnitureMenu').then((m) => ({ default: m.AddFurnitureMenu }))
+);
+const PlacedPiecePanel = lazy(() =>
+  import('./PlacedPiecePanel').then((m) => ({ default: m.PlacedPiecePanel }))
+);
+const VrOverlay = lazy(() =>
+  import('./VrOverlay').then((m) => ({ default: m.VrOverlay }))
+);
+
+const ZERO_TRANSFORM: FurnitureTransform = { x: 0, z: 0, rotY: 0 };
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -152,6 +164,10 @@ export function Showroom({
 
   const [sceneReady, setSceneReady] = useState(false);
   const [loaderDismissed, setLoaderDismissed] = useState(false);
+  const [isCanvasInView, setIsCanvasInView] = useState(true);
+  const [isTabVisible, setIsTabVisible] = useState(
+    () => typeof document === 'undefined' || !document.hidden
+  );
   const [hoveredProductId, setHoveredProductId] = useState<ProductId | null>(null);
   const [showHotspots, setShowHotspots] = useState(true);
   const [dockExpanded, setDockExpanded] = useState(true);
@@ -172,9 +188,14 @@ export function Showroom({
   const [placedItems, setPlacedItems] = useState<PlacedFurnitureItem[]>([]);
   const [selectedPlacedId, setSelectedPlacedId] = useState<string | null>(null);
   const [hoveredPlacedId, setHoveredPlacedId] = useState<string | null>(null);
-  const [scrollUiProgress, setScrollUiProgress] = useState(0);
+  const [storyStep, setStoryStep] = useState<1 | 2>(1);
+  const [cursorSwayAllowedByScroll, setCursorSwayAllowedByScroll] = useState(true);
   const [isDesktopStory, setIsDesktopStory] = useState(false);
 
+  const heroScrollRef = useRef<HTMLDivElement | null>(null);
+  const storyOverlayRef = useRef<HTMLDivElement | null>(null);
+  const storyBarRef = useRef<HTMLDivElement | null>(null);
+  const storyPctRef = useRef<HTMLSpanElement | null>(null);
   const prevRoomRef = useRef<RoomId>(activeRoom);
   const nextPlacedIdRef = useRef(1);
 
@@ -183,6 +204,29 @@ export function Showroom({
     target: HERO_CAMERA_VIEW.target,
     nonce: 0,
   });
+
+  // Pause WebGL render loop automatically when canvas scrolls off-screen or browser tab is hidden
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        setIsCanvasInView(Boolean(entry?.isIntersecting));
+      },
+      { rootMargin: '80px', threshold: 0.02 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => {
+      setIsTabVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   // Track desktop vs mobile + reduced motion for Scroll Storytelling track height
   useEffect(() => {
@@ -201,7 +245,7 @@ export function Showroom({
     };
   }, []);
 
-  // Animation 1: Fade out loading curtain cleanly once first 3D frame renders
+  // Smooth fade-out of non-blocking 3D loading status badge once WebGL scene mounts
   useEffect(() => {
     if (!sceneReady || loaderDismissed) return;
     const el = loaderRef.current;
@@ -218,7 +262,7 @@ export function Showroom({
 
     const tween = gsap.to(el, {
       opacity: 0,
-      duration: 0.65,
+      duration: 0.45,
       ease: 'power2.out',
       onComplete: () => setLoaderDismissed(true),
     });
@@ -227,15 +271,53 @@ export function Showroom({
     };
   }, [sceneReady, loaderDismissed]);
 
-  // Animation 3: GSAP ScrollTrigger synchronizing showroom camera with page scrolling
+  // Animation 3: Zero-rerender GSAP ScrollTrigger synchronizing camera + direct DOM story overlay updates
   const storyTrackActive = isDesktopStory && !inShowroomMode && !selectedProductId && !isFullscreen;
 
   useEffect(() => {
     if (!storyTrackActive || !scrollSectionRef.current) {
       scrollProgressRef.current = 0;
-      setScrollUiProgress(0);
+      setStoryStep(1);
+      setCursorSwayAllowedByScroll(true);
+      if (heroScrollRef.current) {
+        heroScrollRef.current.style.opacity = '1';
+        heroScrollRef.current.style.pointerEvents = '';
+      }
+      if (storyOverlayRef.current) {
+        storyOverlayRef.current.style.opacity = '0';
+        storyOverlayRef.current.style.visibility = 'hidden';
+      }
       return;
     }
+
+    const applyScrollUi = (p: number) => {
+      const heroOp = Math.max(0, 1 - p * 2.4);
+      if (heroScrollRef.current) {
+        heroScrollRef.current.style.opacity = heroOp.toFixed(3);
+        heroScrollRef.current.style.pointerEvents = heroOp <= 0.08 ? 'none' : '';
+      }
+
+      const capOp = Math.min(1, Math.max(0, (p - 0.18) * 2.2));
+      if (storyOverlayRef.current) {
+        storyOverlayRef.current.style.opacity = capOp.toFixed(3);
+        storyOverlayRef.current.style.visibility = capOp > 0.02 ? 'visible' : 'hidden';
+      }
+
+      const pct = `${Math.round(p * 100)}%`;
+      if (storyBarRef.current) {
+        storyBarRef.current.style.width = pct;
+      }
+      if (storyPctRef.current) {
+        storyPctRef.current.textContent = pct;
+      }
+
+      const nextStep: 1 | 2 = p > 0.56 ? 2 : 1;
+      setStoryStep((prev) => (prev === nextStep ? prev : nextStep));
+      const nextSway = p < 0.15;
+      setCursorSwayAllowedByScroll((prev) => (prev === nextSway ? prev : nextSway));
+    };
+
+    applyScrollUi(scrollProgressRef.current);
 
     const trigger = ScrollTrigger.create({
       trigger: scrollSectionRef.current,
@@ -244,7 +326,7 @@ export function Showroom({
       scrub: true,
       onUpdate: (self) => {
         scrollProgressRef.current = self.progress;
-        setScrollUiProgress(self.progress);
+        applyScrollUi(self.progress);
       },
     });
 
@@ -550,11 +632,7 @@ export function Showroom({
   }, []);
 
   const activeRoomConfig = ROOM_SCENES[activeRoom];
-  const heroOpacity = storyTrackActive ? Math.max(0, 1 - scrollUiProgress * 2.4) : 1;
-  const storyCaptionOpacity = storyTrackActive
-    ? Math.min(1, Math.max(0, (scrollUiProgress - 0.18) * 2.2))
-    : 0;
-  const storyStep = scrollUiProgress > 0.56 ? 2 : 1;
+  const frameloopActive = isCanvasInView && isTabVisible;
 
   return (
     <section
@@ -571,7 +649,7 @@ export function Showroom({
     >
       <div
         ref={viewportRef}
-        className={`w-full overflow-hidden bg-[#EFE9DF] ${
+        className={`w-full overflow-hidden bg-gradient-to-br from-[#F4EFE6] via-[#EAE2D4] to-[#DCD1BF] ${
           isFullscreen || vrMode
             ? 'h-full relative'
             : storyTrackActive
@@ -579,54 +657,57 @@ export function Showroom({
               : 'relative h-full'
         }`}
       >
-        {/* Live 3D Architectural Pavilion Canvas */}
-        <ShowroomScene
-          activeRoom={activeRoom}
-          lightingPreset={lightingPreset}
-          roomConfig={roomConfig}
-          activeSurface={roomEditorOpen ? activeSurface : null}
-          hoveredSurface={hoveredSurface}
-          furnitureTransforms={furnitureTransforms}
-          placedItems={placedItems}
-          selectedPlacedId={selectedPlacedId}
-          hoveredPlacedId={hoveredPlacedId}
-          cameraGoal={cameraGoal}
-          selectedProductId={selectedProductId}
-          hoveredProductId={hoveredProductId}
-          finishes={finishes}
-          interactiveEnabled={true}
-          showHotspots={showHotspots}
-          hotspotAnchors={hotspotAnchors}
-          calloutAnchors={calloutAnchors}
-          scrollProgressRef={scrollProgressRef}
-          scrollSyncEnabled={
-            !inShowroomMode &&
-            !vrMode &&
-            !selectedProductId &&
-            !selectedPlacedId &&
-            !roomEditorOpen &&
-            !addFurnitureOpen
-          }
-          cursorSwayEnabled={
-            !inShowroomMode &&
-            !vrMode &&
-            !selectedProductId &&
-            !selectedPlacedId &&
-            !roomEditorOpen &&
-            !addFurnitureOpen &&
-            scrollUiProgress < 0.15
-          }
-          vrMode={vrMode}
-          vrIpdMm={vrIpdMm}
-          gyroEnabled={gyroEnabled}
-          onSelectProduct={handleSelectProduct}
-          onHoverChange={setHoveredProductId}
-          onSelectPlaced={handleSelectPlaced}
-          onHoverPlaced={setHoveredPlacedId}
-          onSelectSurface={handleSelectSurface}
-          onHoverSurface={setHoveredSurface}
-          onSceneReady={handleSceneReady}
-        />
+        {/* Lazy-Loaded Live 3D Architectural Pavilion Canvas (does not block initial Hero LCP) */}
+        <Suspense fallback={null}>
+          <ShowroomScene
+            activeRoom={activeRoom}
+            lightingPreset={lightingPreset}
+            roomConfig={roomConfig}
+            activeSurface={roomEditorOpen ? activeSurface : null}
+            hoveredSurface={hoveredSurface}
+            furnitureTransforms={furnitureTransforms}
+            placedItems={placedItems}
+            selectedPlacedId={selectedPlacedId}
+            hoveredPlacedId={hoveredPlacedId}
+            cameraGoal={cameraGoal}
+            selectedProductId={selectedProductId}
+            hoveredProductId={hoveredProductId}
+            finishes={finishes}
+            interactiveEnabled={true}
+            frameloopActive={frameloopActive}
+            showHotspots={showHotspots}
+            hotspotAnchors={hotspotAnchors}
+            calloutAnchors={calloutAnchors}
+            scrollProgressRef={scrollProgressRef}
+            scrollSyncEnabled={
+              !inShowroomMode &&
+              !vrMode &&
+              !selectedProductId &&
+              !selectedPlacedId &&
+              !roomEditorOpen &&
+              !addFurnitureOpen
+            }
+            cursorSwayEnabled={
+              !inShowroomMode &&
+              !vrMode &&
+              !selectedProductId &&
+              !selectedPlacedId &&
+              !roomEditorOpen &&
+              !addFurnitureOpen &&
+              cursorSwayAllowedByScroll
+            }
+            vrMode={vrMode}
+            vrIpdMm={vrIpdMm}
+            gyroEnabled={gyroEnabled}
+            onSelectProduct={handleSelectProduct}
+            onHoverChange={setHoveredProductId}
+            onSelectPlaced={handleSelectPlaced}
+            onHoverPlaced={setHoveredPlacedId}
+            onSelectSurface={handleSelectSurface}
+            onHoverSurface={setHoveredSurface}
+            onSceneReady={handleSceneReady}
+          />
+        </Suspense>
 
         {/* Projected 3D Hotspots in Main React Tree (filtered by active room) */}
         {HOTSPOT_PRODUCT_IDS.map((pid) => (
@@ -664,27 +745,22 @@ export function Showroom({
           );
         })}
 
-        {/* Loading Curtain with Smooth Fade-Out */}
+        {/* Non-blocking Lightweight 3D Streaming Indicator (keeps Hero & Navigation immediately visible) */}
         {!loaderDismissed && (
           <div
             ref={loaderRef}
             role="status"
             aria-live="polite"
-            className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-light-surface text-light-on-surface gap-4"
+            className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-3 px-4 py-2 rounded-sm bg-[#140F0C]/85 border border-white/15 text-white shadow-sm"
           >
-            <span className="font-display text-headline-md tracking-widest uppercase">
-              FORM &amp; SPACE
-            </span>
-            <div className="w-48 h-0.5 bg-light-outline-variant overflow-hidden">
-              <div className="w-1/2 h-full bg-accent-blue animate-pulse" />
-            </div>
-            <span className="font-label text-label-sm uppercase tracking-widest text-light-secondary">
+            <span className="w-2 h-2 rounded-full bg-accent-blue animate-pulse" aria-hidden="true" />
+            <span className="font-label text-label-sm uppercase tracking-widest text-white/90 whitespace-nowrap">
               Preparing 3D Pavilion…
             </span>
           </div>
         )}
 
-        {/* Hero Overlay */}
+        {/* Immediate Above-the-Fold Hero Overlay */}
         <Hero
           visible={
             !inShowroomMode &&
@@ -694,16 +770,16 @@ export function Showroom({
             !roomEditorOpen &&
             !addFurnitureOpen
           }
-          sceneReady={sceneReady}
-          scrollStoryOpacity={heroOpacity}
+          scrollContainerRef={heroScrollRef}
           onEnterShowroom={onEnterShowroom}
           onExploreCollection={onExploreCollection}
         />
 
-        {/* Animation 3: Scroll Storytelling Architectural Chapter Overlay */}
-        {storyTrackActive && storyCaptionOpacity > 0.02 && (
+        {/* Animation 3: Scroll Storytelling Architectural Chapter Overlay (imperative DOM progress) */}
+        {storyTrackActive && (
           <div
-            style={{ opacity: storyCaptionOpacity }}
+            ref={storyOverlayRef}
+            style={{ opacity: 0, visibility: 'hidden' }}
             className="pointer-events-none absolute bottom-10 left-4 sm:left-6 lg:left-12 z-25 max-w-md flex flex-col gap-3"
           >
             <div className="pointer-events-auto rounded-md bg-[#140F0C]/88 border border-white/15 px-5 py-4 text-white flex flex-col gap-2.5 shadow-md">
@@ -711,8 +787,11 @@ export function Showroom({
                 <span className="font-mono text-mono-sm text-accent-blue uppercase tracking-widest">
                   {storyStep === 1 ? '01 · Sculptural Form' : '02 · Pavilion Transitions'}
                 </span>
-                <span className="font-mono text-mono-sm text-white/60 tabular-nums">
-                  {Math.round(scrollUiProgress * 100)}%
+                <span
+                  ref={storyPctRef}
+                  className="font-mono text-mono-sm text-white/60 tabular-nums"
+                >
+                  0%
                 </span>
               </div>
 
@@ -725,8 +804,9 @@ export function Showroom({
               {/* Progress bar */}
               <div className="w-full h-0.5 bg-white/15 overflow-hidden">
                 <div
-                  className="h-full bg-accent-blue transition-all duration-100"
-                  style={{ width: `${Math.round(scrollUiProgress * 100)}%` }}
+                  ref={storyBarRef}
+                  className="h-full bg-accent-blue transition-[width] duration-75"
+                  style={{ width: '0%' }}
                 />
               </div>
 
@@ -894,22 +974,24 @@ export function Showroom({
           </div>
         ) : null}
 
-        {/* Floating Product Information Panel */}
+        {/* Lazy-Loaded Floating Product Information Panel */}
         {selectedProductId && (
           <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
-            <ProductPanel
-              productId={selectedProductId}
-              activeFinishId={finishes[selectedProductId]}
-              transform={furnitureTransforms[selectedProductId] ?? { x: 0, z: 0, rotY: 0 }}
-              onSelectFinish={onSelectFinish}
-              onUpdateTransform={handleUpdateTransform}
-              onFocusCamera={handleFocusCamera}
-              onClose={() => onSelectProduct(null)}
-            />
+            <Suspense fallback={null}>
+              <ProductPanel
+                productId={selectedProductId}
+                activeFinishId={finishes[selectedProductId]}
+                transform={furnitureTransforms[selectedProductId] ?? ZERO_TRANSFORM}
+                onSelectFinish={onSelectFinish}
+                onUpdateTransform={handleUpdateTransform}
+                onFocusCamera={handleFocusCamera}
+                onClose={() => onSelectProduct(null)}
+              />
+            </Suspense>
           </div>
         )}
 
-        {/* Floating Placed Extra Furniture Inspector */}
+        {/* Lazy-Loaded Floating Placed Extra Furniture Inspector */}
         {selectedPlacedId &&
           !selectedProductId &&
           (() => {
@@ -917,62 +999,70 @@ export function Showroom({
             if (!activeItem) return null;
             return (
               <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
-                <PlacedPiecePanel
-                  item={activeItem}
-                  onUpdate={handleUpdatePlaced}
-                  onDuplicate={handleDuplicatePlaced}
-                  onRemove={handleRemovePlaced}
-                  onClose={() => setSelectedPlacedId(null)}
-                />
+                <Suspense fallback={null}>
+                  <PlacedPiecePanel
+                    item={activeItem}
+                    onUpdate={handleUpdatePlaced}
+                    onDuplicate={handleDuplicatePlaced}
+                    onRemove={handleRemovePlaced}
+                    onClose={() => setSelectedPlacedId(null)}
+                  />
+                </Suspense>
               </div>
             );
           })()}
 
-        {/* Floating Room Paint & Surfaces Studio Panel */}
+        {/* Lazy-Loaded Floating Room Paint & Surfaces Studio Panel */}
         {roomEditorOpen && !selectedProductId && !selectedPlacedId && (
           <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
-            <RoomEditorPanel
-              open={roomEditorOpen}
-              activeSurface={activeSurface}
-              roomConfig={roomConfig}
-              onSelectSurface={setActiveSurface}
-              onUpdateRoom={handleUpdateRoom}
-              onResetRoom={handleResetRoom}
-              onClose={() => setRoomEditorOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <RoomEditorPanel
+                open={roomEditorOpen}
+                activeSurface={activeSurface}
+                roomConfig={roomConfig}
+                onSelectSurface={setActiveSurface}
+                onUpdateRoom={handleUpdateRoom}
+                onResetRoom={handleResetRoom}
+                onClose={() => setRoomEditorOpen(false)}
+              />
+            </Suspense>
           </div>
         )}
 
-        {/* Floating Add Furniture Library Drawer */}
+        {/* Lazy-Loaded Floating Add Furniture Library Drawer */}
         {addFurnitureOpen && !selectedProductId && !selectedPlacedId && !roomEditorOpen && (
           <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
-            <AddFurnitureMenu
-              open={addFurnitureOpen}
-              activeRoom={activeRoom}
-              placedInRoom={placedItems.filter((i) => i.room === activeRoom)}
-              onAddPiece={handleAddFurniturePiece}
-              onSelectPlaced={handleSelectPlaced}
-              onRemovePlaced={handleRemovePlaced}
-              onClose={() => setAddFurnitureOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <AddFurnitureMenu
+                open={addFurnitureOpen}
+                activeRoom={activeRoom}
+                placedInRoom={placedItems.filter((i) => i.room === activeRoom)}
+                onAddPiece={handleAddFurniturePiece}
+                onSelectPlaced={handleSelectPlaced}
+                onRemovePlaced={handleRemovePlaced}
+                onClose={() => setAddFurnitureOpen(false)}
+              />
+            </Suspense>
           </div>
         )}
 
-        {/* Stereoscopic VR Headset Mask & HUD Overlay */}
+        {/* Lazy-Loaded Stereoscopic VR Headset Mask & HUD Overlay */}
         {vrMode && (
-          <VrOverlay
-            activeRoom={activeRoom}
-            vrIpdMm={vrIpdMm}
-            gyroEnabled={gyroEnabled}
-            isMuted={isMuted}
-            pianoVolume={pianoVolume}
-            onSelectRoom={handleSwitchRoom}
-            onChangeIpdMm={setVrIpdMm}
-            onToggleGyro={handleToggleGyro}
-            onToggleMute={onToggleMute}
-            onChangePianoVolume={onChangePianoVolume}
-            onExitVr={handleToggleVrMode}
-          />
+          <Suspense fallback={null}>
+            <VrOverlay
+              activeRoom={activeRoom}
+              vrIpdMm={vrIpdMm}
+              gyroEnabled={gyroEnabled}
+              isMuted={isMuted}
+              pianoVolume={pianoVolume}
+              onSelectRoom={handleSwitchRoom}
+              onChangeIpdMm={setVrIpdMm}
+              onToggleGyro={handleToggleGyro}
+              onToggleMute={onToggleMute}
+              onChangePianoVolume={onChangePianoVolume}
+              onExitVr={handleToggleVrMode}
+            />
+          </Suspense>
         )}
 
         {/* Unified Collapsible Showroom Control Dock with Room Transitions */}

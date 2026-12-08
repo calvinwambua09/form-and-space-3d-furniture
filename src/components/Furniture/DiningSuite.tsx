@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import {
@@ -35,7 +35,7 @@ function createRoundedRect(halfW: number, halfD: number, r: number) {
   return shape;
 }
 
-export function DiningSuite({
+export const DiningSuite = memo(function DiningSuite({
   selectedId,
   hoveredId,
   finishes,
@@ -123,25 +123,11 @@ export function DiningSuite({
 
   useEffect(() => {
     return () => {
-      walnutTex.dispose();
-    };
-  }, [walnutTex]);
-
-  useEffect(() => {
-    return () => {
-      boucleTex.dispose();
-    };
-  }, [boucleTex]);
-
-  useEffect(() => {
-    return () => {
-      rugTex.dispose();
-      artTex.dispose();
       tabletopGeo.dispose();
       chairSeatGeo.dispose();
       chairBackGeo.dispose();
     };
-  }, [rugTex, artTex, tabletopGeo, chairSeatGeo, chairBackGeo]);
+  }, [tabletopGeo, chairSeatGeo, chairBackGeo]);
 
   const makeHandlers = (id: ProductId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
@@ -326,4 +312,4 @@ export function DiningSuite({
       </group>
     </group>
   );
-}
+});

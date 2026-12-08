@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import {
@@ -21,7 +21,7 @@ interface BedroomSuiteProps {
   onHoverRug?: (hovering: boolean) => void;
 }
 
-export function BedroomSuite({
+export const BedroomSuite = memo(function BedroomSuite({
   selectedId,
   hoveredId,
   finishes,
@@ -66,25 +66,6 @@ export function BedroomSuite({
 
   const rugTex = useMemo(() => createRugTexture(maxAnisotropy), [maxAnisotropy]);
   const artTex = useMemo(() => createWallArtTexture(maxAnisotropy), [maxAnisotropy]);
-
-  useEffect(() => {
-    return () => {
-      headboardTex.dispose();
-    };
-  }, [headboardTex]);
-
-  useEffect(() => {
-    return () => {
-      walnutTex.dispose();
-    };
-  }, [walnutTex]);
-
-  useEffect(() => {
-    return () => {
-      rugTex.dispose();
-      artTex.dispose();
-    };
-  }, [rugTex, artTex]);
 
   const makeHandlers = (id: ProductId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
@@ -244,4 +225,4 @@ export function BedroomSuite({
       </group>
     </group>
   );
-}
+});

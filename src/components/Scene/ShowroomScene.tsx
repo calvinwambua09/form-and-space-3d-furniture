@@ -1,4 +1,4 @@
-import React, { Component, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Component, Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
@@ -19,12 +19,22 @@ import { ArchitecturalRoom } from '../Furniture/ArchitecturalRoom';
 import { CurvedSofa } from '../Furniture/CurvedSofa';
 import { CoffeeTable } from '../Furniture/CoffeeTable';
 import { RoomDecor } from '../Furniture/RoomDecor';
-import { BedroomSuite } from '../Furniture/BedroomSuite';
-import { DiningSuite } from '../Furniture/DiningSuite';
-import { PlaceableFurnitureMesh } from '../Furniture/PlaceableFurnitureMesh';
 import { LightingRig } from './LightingRig';
 import { CameraRig, type CameraGoal } from './CameraRig';
-import { StereoscopicRenderer } from './StereoscopicRenderer';
+import { getDevicePerformanceTier } from '../../utils/deviceTier';
+
+const BedroomSuite = lazy(() =>
+  import('../Furniture/BedroomSuite').then((m) => ({ default: m.BedroomSuite }))
+);
+const DiningSuite = lazy(() =>
+  import('../Furniture/DiningSuite').then((m) => ({ default: m.DiningSuite }))
+);
+const PlaceableFurnitureMesh = lazy(() =>
+  import('../Furniture/PlaceableFurnitureMesh').then((m) => ({ default: m.PlaceableFurnitureMesh }))
+);
+const StereoscopicRenderer = lazy(() =>
+  import('./StereoscopicRenderer').then((m) => ({ default: m.StereoscopicRenderer }))
+);
 
 export type HotspotAnchorMap = Partial<Record<ProductId, React.RefObject<HTMLDivElement | null>>>;
 export type CalloutAnchorMap = Record<
@@ -47,6 +57,7 @@ interface ShowroomSceneProps {
   hoveredProductId: ProductId | null;
   finishes: Record<ProductId, FinishId>;
   interactiveEnabled: boolean;
+  frameloopActive: boolean;
   showHotspots: boolean;
   hotspotAnchors: HotspotAnchorMap;
   calloutAnchors: CalloutAnchorMap;
@@ -112,6 +123,7 @@ function SceneReadyNotifier({ onReady }: { onReady: () => void }) {
 }
 
 const _projVec = new THREE.Vector3();
+const DEFAULT_TRANSFORM: FurnitureTransform = { x: 0, z: 0, rotY: 0 };
 
 function HotspotProjector({
   anchors,
@@ -200,7 +212,7 @@ function ArchitecturalCalloutProjector({
   return null;
 }
 
-export function ShowroomScene({
+export const ShowroomScene = memo(function ShowroomScene({
   activeRoom,
   lightingPreset,
   roomConfig,
@@ -215,6 +227,7 @@ export function ShowroomScene({
   hoveredProductId,
   finishes,
   interactiveEnabled,
+  frameloopActive,
   showHotspots,
   hotspotAnchors,
   calloutAnchors,
@@ -233,6 +246,7 @@ export function ShowroomScene({
   onSceneReady,
 }: ShowroomSceneProps) {
   const { supported, isSoftwareGl } = useMemo(() => detectWebGLSupport(), []);
+  const perfTier = useMemo(() => getDevicePerformanceTier(), []);
   const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
@@ -240,6 +254,26 @@ export function ShowroomScene({
       onSceneReady();
     }
   }, [supported, onSceneReady]);
+
+  const handleSelectRug = useCallback(() => onSelectSurface('rug'), [onSelectSurface]);
+  const handleHoverRug = useCallback(
+    (h: boolean) => onHoverSurface(h ? 'rug' : null),
+    [onHoverSurface]
+  );
+
+  const sofaT = furnitureTransforms['lune-sofa'] ?? DEFAULT_TRANSFORM;
+  const tableT = furnitureTransforms['walnut-table'] ?? DEFAULT_TRANSFORM;
+  const bedT = furnitureTransforms['atelier-bed'] ?? DEFAULT_TRANSFORM;
+  const diningTableT = furnitureTransforms['monolith-dining-table'] ?? DEFAULT_TRANSFORM;
+  const livingTableOffset = useMemo<[number, number]>(
+    () => [tableT.x, tableT.z],
+    [tableT.x, tableT.z]
+  );
+
+  const activePlacedItems = useMemo(
+    () => placedItems.filter((item) => item.room === activeRoom),
+    [placedItems, activeRoom]
+  );
 
   const fallbackView = (
     <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F6F3EE] via-[#EBE4D8] to-[#DFD6C7] text-light-on-surface p-8 text-center">
@@ -260,17 +294,13 @@ export function ShowroomScene({
     return fallbackView;
   }
 
-  const sofaT = furnitureTransforms['lune-sofa'] ?? { x: 0, z: 0, rotY: 0 };
-  const tableT = furnitureTransforms['walnut-table'] ?? { x: 0, z: 0, rotY: 0 };
-  const bedT = furnitureTransforms['atelier-bed'] ?? { x: 0, z: 0, rotY: 0 };
-  const diningTableT = furnitureTransforms['monolith-dining-table'] ?? { x: 0, z: 0, rotY: 0 };
-
   return (
     <WebGLErrorBoundary fallback={fallbackView}>
       <div className="w-full h-full relative">
         <Canvas
-          shadows={isSoftwareGl ? false : 'soft'}
-          dpr={isSoftwareGl ? 1 : [1, 2]}
+          frameloop={frameloopActive ? 'always' : 'never'}
+          shadows={isSoftwareGl ? false : perfTier.isLowTier ? true : 'soft'}
+          dpr={isSoftwareGl ? 1 : perfTier.maxDpr}
           camera={{
             fov: 44,
             near: 0.1,
@@ -278,7 +308,7 @@ export function ShowroomScene({
             position: cameraGoal.position,
           }}
           gl={{
-            antialias: !isSoftwareGl,
+            antialias: !isSoftwareGl && !perfTier.isMobile,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.06,
@@ -303,13 +333,14 @@ export function ShowroomScene({
           <Suspense fallback={null}>
             <LightingRig
               isSoftwareGl={isSoftwareGl}
+              shadowMapSize={perfTier.shadowMapSize}
               activeRoom={activeRoom}
               lightingPreset={lightingPreset}
               coveColorOverride={roomConfig.coveColor}
             />
             <CameraRig
               cameraGoal={cameraGoal}
-              isSoftwareGl={isSoftwareGl}
+              isSoftwareGl={isSoftwareGl || perfTier.isLowTier}
               interactiveEnabled={interactiveEnabled}
               scrollProgressRef={scrollProgressRef}
               scrollSyncEnabled={scrollSyncEnabled}
@@ -361,16 +392,16 @@ export function ShowroomScene({
                   hoveredId={hoveredProductId}
                   finishes={finishes}
                   rugColor={roomConfig.rugColor}
-                  tableOffset={[tableT.x, tableT.z]}
+                  tableOffset={livingTableOffset}
                   onSelect={onSelectProduct}
                   onHoverChange={onHoverChange}
-                  onSelectRug={() => onSelectSurface('rug')}
-                  onHoverRug={(h) => onHoverSurface(h ? 'rug' : null)}
+                  onSelectRug={handleSelectRug}
+                  onHoverRug={handleHoverRug}
                 />
               </group>
             )}
 
-            {/* Room 02: Bedroom */}
+            {/* Room 02: Bedroom (lazy chunk loaded only on room switch) */}
             {activeRoom === 'bedroom' && (
               <group position={[bedT.x, 0, bedT.z]} rotation={[0, bedT.rotY, 0]}>
                 <BedroomSuite
@@ -380,13 +411,13 @@ export function ShowroomScene({
                   rugColor={roomConfig.rugColor}
                   onSelect={onSelectProduct}
                   onHoverChange={onHoverChange}
-                  onSelectRug={() => onSelectSurface('rug')}
-                  onHoverRug={(h) => onHoverSurface(h ? 'rug' : null)}
+                  onSelectRug={handleSelectRug}
+                  onHoverRug={handleHoverRug}
                 />
               </group>
             )}
 
-            {/* Room 03: Dining Room */}
+            {/* Room 03: Dining Room (lazy chunk loaded only on room switch) */}
             {activeRoom === 'dining' && (
               <group position={[diningTableT.x, 0, diningTableT.z]} rotation={[0, diningTableT.rotY, 0]}>
                 <DiningSuite
@@ -396,35 +427,33 @@ export function ShowroomScene({
                   rugColor={roomConfig.rugColor}
                   onSelect={onSelectProduct}
                   onHoverChange={onHoverChange}
-                  onSelectRug={() => onSelectSurface('rug')}
-                  onHoverRug={(h) => onHoverSurface(h ? 'rug' : null)}
+                  onSelectRug={handleSelectRug}
+                  onHoverRug={handleHoverRug}
                 />
               </group>
             )}
 
-            {/* Extra User-Added Furniture Pieces in Active Room */}
-            {placedItems
-              .filter((item) => item.room === activeRoom)
-              .map((item) => (
-                <PlaceableFurnitureMesh
-                  key={item.instanceId}
-                  item={item}
-                  isSelected={selectedPlacedId === item.instanceId}
-                  isHovered={hoveredPlacedId === item.instanceId}
-                  onSelect={onSelectPlaced}
-                  onHoverChange={onHoverPlaced}
-                />
-              ))}
+            {/* Extra User-Added Furniture Pieces in Active Room (lazy chunk loaded when added) */}
+            {activePlacedItems.map((item) => (
+              <PlaceableFurnitureMesh
+                key={item.instanceId}
+                item={item}
+                isSelected={selectedPlacedId === item.instanceId}
+                isHovered={hoveredPlacedId === item.instanceId}
+                onSelect={onSelectPlaced}
+                onHoverChange={onHoverPlaced}
+              />
+            ))}
 
             <HotspotProjector
               anchors={hotspotAnchors}
               activeRoom={activeRoom}
               furnitureTransforms={furnitureTransforms}
-              enabled={showHotspots && !vrMode}
+              enabled={showHotspots && !vrMode && frameloopActive}
             />
             <ArchitecturalCalloutProjector
               anchors={calloutAnchors}
-              enabled={showHotspots && !vrMode}
+              enabled={showHotspots && !vrMode && frameloopActive}
             />
             {vrMode && <StereoscopicRenderer ipdMm={vrIpdMm} />}
             <SceneReadyNotifier onReady={onSceneReady} />
@@ -433,4 +462,4 @@ export function ShowroomScene({
       </div>
     </WebGLErrorBoundary>
   );
-}
+});

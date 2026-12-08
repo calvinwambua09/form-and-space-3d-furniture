@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import gsap from 'gsap';
@@ -30,7 +30,7 @@ interface ArchitecturalRoomProps {
 
 const _tmpColor = new THREE.Color();
 
-export function ArchitecturalRoom({
+export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   isSoftwareGl,
   lightingPreset,
   roomConfig,
@@ -43,38 +43,42 @@ export function ArchitecturalRoom({
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
   const plasterTexture = useMemo(() => createPlasterTexture(maxAnisotropy, 3), [maxAnisotropy]);
-  const travertineTexture = useMemo(
-    () => createTravertineTexture(maxAnisotropy, 6),
-    [maxAnisotropy]
-  );
-  const oakTexture = useMemo(() => createOakParquetTexture(maxAnisotropy, 5), [maxAnisotropy]);
-  const basaltTexture = useMemo(() => createBasaltTexture(maxAnisotropy, 5), [maxAnisotropy]);
-  const alabasterTexture = useMemo(
-    () => createAlabasterTexture(maxAnisotropy, 4),
-    [maxAnisotropy]
-  );
   const walnutTexture = useMemo(
     () => createWalnutTexture(maxAnisotropy, '#9D7B5F', 'rgba(34, 21, 13, '),
     [maxAnisotropy]
   );
 
+  // Lazy-create only the currently selected floor texture instead of drawing all 4 on startup
+  const activeFloorMap = useMemo(() => {
+    switch (roomConfig.floorMaterial) {
+      case 'oak-parquet':
+        return createOakParquetTexture(maxAnisotropy, 5);
+      case 'basalt':
+        return createBasaltTexture(maxAnisotropy, 5);
+      case 'alabaster':
+        return createAlabasterTexture(maxAnisotropy, 4);
+      default:
+        return createTravertineTexture(maxAnisotropy, 6);
+    }
+  }, [roomConfig.floorMaterial, maxAnisotropy]);
+
+  // Shared geometries & reusable materials for repeated slats, mullions, and glass panes
+  const sharedGeo = useMemo(
+    () => ({
+      slat: new THREE.BoxGeometry(0.032, 3.32, 0.085),
+      mullion: new THREE.BoxGeometry(0.09, 3.7, 0.07),
+      glass: new THREE.BoxGeometry(0.018, 3.62, 1.58),
+    }),
+    []
+  );
+
   useEffect(() => {
     return () => {
-      plasterTexture.dispose();
-      travertineTexture.dispose();
-      oakTexture.dispose();
-      basaltTexture.dispose();
-      alabasterTexture.dispose();
-      walnutTexture.dispose();
+      sharedGeo.slat.dispose();
+      sharedGeo.mullion.dispose();
+      sharedGeo.glass.dispose();
     };
-  }, [
-    plasterTexture,
-    travertineTexture,
-    oakTexture,
-    basaltTexture,
-    alabasterTexture,
-    walnutTexture,
-  ]);
+  }, [sharedGeo]);
 
   const backWallMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const leftWallMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -153,19 +157,6 @@ export function ArchitecturalRoom({
     };
   }, [roomConfig]);
 
-  const activeFloorMap = useMemo(() => {
-    switch (roomConfig.floorMaterial) {
-      case 'oak-parquet':
-        return oakTexture;
-      case 'basalt':
-        return basaltTexture;
-      case 'alabaster':
-        return alabasterTexture;
-      default:
-        return travertineTexture;
-    }
-  }, [roomConfig.floorMaterial, travertineTexture, oakTexture, basaltTexture, alabasterTexture]);
-
   const floorRoughness = useMemo(
     () =>
       FLOOR_MATERIAL_OPTIONS.find((f) => f.id === roomConfig.floorMaterial)?.roughness ?? 0.62,
@@ -209,6 +200,61 @@ export function ArchitecturalRoom({
   const floorHi = surfaceHighlight('floor');
   const ceilingHi = surfaceHighlight('ceiling');
   const frameHi = surfaceHighlight('frames');
+
+  // Shared single-instance materials reused across repeated slats, mullions, and glass panes
+  const panellingMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: walnutTexture,
+        color: panellingColorObj,
+        roughness: 0.44,
+        metalness: 0.04,
+      }),
+    [walnutTexture, panellingColorObj]
+  );
+
+  useEffect(() => {
+    panellingMat.emissive.set(panellingHi.color);
+    panellingMat.emissiveIntensity = panellingHi.intensity;
+  }, [panellingMat, panellingHi.color, panellingHi.intensity]);
+
+  const frameMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: frameColorObj,
+        roughness: 0.42,
+        metalness: 0.55,
+      }),
+    [frameColorObj]
+  );
+
+  useEffect(() => {
+    frameMat.emissive.set(frameHi.color);
+    frameMat.emissiveIntensity = frameHi.intensity;
+  }, [frameMat, frameHi.color, frameHi.intensity]);
+
+  const glassMat = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: '#EAF5FC',
+        roughness: 0.06,
+        metalness: 0.08,
+        reflectivity: 0.9,
+        clearcoat: isSoftwareGl ? 0 : 0.55,
+        transparent: true,
+        opacity: isSoftwareGl ? 0.22 : 0.17,
+        depthWrite: false,
+      }),
+    [isSoftwareGl]
+  );
+
+  useEffect(() => {
+    return () => {
+      panellingMat.dispose();
+      frameMat.dispose();
+      glassMat.dispose();
+    };
+  }, [panellingMat, frameMat, glassMat]);
 
   return (
     <group name="ArchitecturalRoom">
@@ -282,21 +328,18 @@ export function ArchitecturalRoom({
           <boxGeometry args={[0.014, 3.32, 2.55]} />
           <meshStandardMaterial color="#1F1A17" roughness={0.95} />
         </mesh>
-        {/* 14 Vertical Fluted Walnut Slats */}
+        {/* 14 Vertical Fluted Walnut Slats (shared geometry & material) */}
         {Array.from({ length: 14 }).map((_, idx) => {
           const z = -1.17 + idx * 0.18;
           return (
-            <mesh key={idx} position={[0.012, 0, z]} castShadow receiveShadow>
-              <boxGeometry args={[0.032, 3.32, 0.085]} />
-              <meshStandardMaterial
-                map={walnutTexture}
-                color={panellingColorObj}
-                roughness={0.44}
-                metalness={0.04}
-                emissive={panellingHi.color}
-                emissiveIntensity={panellingHi.intensity}
-              />
-            </mesh>
+            <mesh
+              key={idx}
+              position={[0.012, 0, z]}
+              geometry={sharedGeo.slat}
+              material={panellingMat}
+              castShadow
+              receiveShadow
+            />
           );
         })}
       </group>
@@ -368,103 +411,51 @@ export function ArchitecturalRoom({
       {/* Editable Floor-to-Ceiling Window Frames (Right Architectural Facade x = 3.25) */}
       <group position={[3.25, 0, -0.35]} {...makeSurfaceHandlers('frames')}>
         {/* Top & Bottom Window Tracks */}
-        <mesh position={[0, 3.74, 0]} castShadow>
+        <mesh position={[0, 3.74, 0]} material={frameMat} castShadow>
           <boxGeometry args={[0.1, 0.12, 5.1]} />
-          <meshStandardMaterial
-            color={frameColorObj}
-            roughness={0.42}
-            metalness={0.55}
-            emissive={frameHi.color}
-            emissiveIntensity={frameHi.intensity}
-          />
         </mesh>
-        <mesh position={[0, 0.04, 0]}>
+        <mesh position={[0, 0.04, 0]} material={frameMat}>
           <boxGeometry args={[0.1, 0.08, 5.1]} />
-          <meshStandardMaterial
-            color={frameColorObj}
-            roughness={0.42}
-            metalness={0.55}
-            emissive={frameHi.color}
-            emissiveIntensity={frameHi.intensity}
-          />
         </mesh>
 
-        {/* Vertical Floor-to-Ceiling Mullions */}
+        {/* Vertical Floor-to-Ceiling Mullions (shared geometry & material) */}
         {[-2.5, -0.85, 0.85, 2.5].map((mz, idx) => (
-          <mesh key={idx} position={[0, 1.89, mz]} castShadow>
-            <boxGeometry args={[0.09, 3.7, 0.07]} />
-            <meshStandardMaterial
-              color={frameColorObj}
-              roughness={0.42}
-              metalness={0.55}
-              emissive={frameHi.color}
-              emissiveIntensity={frameHi.intensity}
-            />
-          </mesh>
+          <mesh
+            key={idx}
+            position={[0, 1.89, mz]}
+            geometry={sharedGeo.mullion}
+            material={frameMat}
+            castShadow
+          />
         ))}
 
-        {/* Large Glass Window Panels */}
+        {/* Large Glass Window Panels (single-pass reflective glazing) */}
         {[-1.675, 0, 1.675].map((pz, idx) => (
-          <mesh key={idx} position={[0, 1.89, pz]} renderOrder={2}>
-            <boxGeometry args={[0.018, 3.62, 1.58]} />
-            <meshPhysicalMaterial
-              color="#EAF5FC"
-              roughness={0.08}
-              metalness={0.05}
-              transparent
-              opacity={isSoftwareGl ? 0.22 : 0.16}
-              transmission={isSoftwareGl ? 0 : 0.82}
-              ior={1.5}
-              thickness={0.04}
-              depthWrite={false}
-            />
-          </mesh>
+          <mesh
+            key={idx}
+            position={[0, 1.89, pz]}
+            geometry={sharedGeo.glass}
+            material={glassMat}
+            renderOrder={2}
+          />
         ))}
       </group>
 
       {/* Back-Right Glazing Span connecting Back Wall to Window Corner */}
       <group position={[2.88, 0, -2.85]} {...makeSurfaceHandlers('frames')}>
-        <mesh position={[0, 3.74, 0]}>
+        <mesh position={[0, 3.74, 0]} material={frameMat}>
           <boxGeometry args={[0.85, 0.12, 0.1]} />
-          <meshStandardMaterial
-            color={frameColorObj}
-            roughness={0.42}
-            metalness={0.55}
-            emissive={frameHi.color}
-            emissiveIntensity={frameHi.intensity}
-          />
         </mesh>
-        <mesh position={[0, 0.04, 0]}>
+        <mesh position={[0, 0.04, 0]} material={frameMat}>
           <boxGeometry args={[0.85, 0.08, 0.1]} />
-          <meshStandardMaterial
-            color={frameColorObj}
-            roughness={0.42}
-            metalness={0.55}
-            emissive={frameHi.color}
-            emissiveIntensity={frameHi.intensity}
-          />
         </mesh>
-        <mesh position={[0.37, 1.89, 0]} castShadow>
+        <mesh position={[0.37, 1.89, 0]} material={frameMat} castShadow>
           <boxGeometry args={[0.08, 3.7, 0.1]} />
-          <meshStandardMaterial
-            color={frameColorObj}
-            roughness={0.42}
-            metalness={0.55}
-            emissive={frameHi.color}
-            emissiveIntensity={frameHi.intensity}
-          />
         </mesh>
-        <mesh position={[-0.02, 1.89, 0]} renderOrder={2}>
+        <mesh position={[-0.02, 1.89, 0]} material={glassMat} renderOrder={2}>
           <boxGeometry args={[0.74, 3.62, 0.018]} />
-          <meshPhysicalMaterial
-            color="#EAF5FC"
-            roughness={0.08}
-            transparent
-            opacity={0.18}
-            depthWrite={false}
-          />
         </mesh>
       </group>
     </group>
   );
-}
+});

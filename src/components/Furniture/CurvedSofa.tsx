@@ -1,7 +1,13 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
-import { createBoucleTexture, createWalnutTexture } from '../../three/proceduralTextures';
+import {
+  createBoucleTexture,
+  createBumpTexture,
+  createContactShadowTexture,
+  createLinenTexture,
+  createWalnutTexture,
+} from '../../three/proceduralTextures';
 import type { FurnitureModelProps } from './types';
 import { useFurnitureMotion } from './useFurnitureMotion';
 
@@ -38,64 +44,133 @@ export const CurvedSofa = memo(function CurvedSofa({
 
   const fabricColors = useMemo(() => {
     if (finishId === 'warm-oat') {
-      return { base: '#DFD2BF', accent: '#C8B8A2' };
+      return { base: '#DBD0BD', accent: '#C4B39B' };
     }
     if (finishId === 'charcoal-linen') {
-      return { base: '#43403C', accent: '#312E2A' };
+      return { base: '#423E3A', accent: '#2F2C28' };
     }
-    return { base: '#F4EFE6', accent: '#E2D8C8' };
+    return { base: '#EFE8DC', accent: '#DBD0BE' };
   }, [finishId]);
 
   const boucleTexture = useMemo(
     () => createBoucleTexture(fabricColors.base, fabricColors.accent, maxAnisotropy, 5),
     [fabricColors, maxAnisotropy]
   );
+  const boucleBump = useMemo(() => createBumpTexture('boucle', maxAnisotropy, 5), [maxAnisotropy]);
+  const woodBump = useMemo(() => createBumpTexture('wood', maxAnisotropy, 2), [maxAnisotropy]);
+  const throwLinenTex = useMemo(
+    () => createLinenTexture('#DDD1C0', maxAnisotropy, 4),
+    [maxAnisotropy]
+  );
+  const clayPillowTex = useMemo(
+    () => createLinenTexture('#C3AD95', maxAnisotropy, 4),
+    [maxAnisotropy]
+  );
+  const umberPillowTex = useMemo(
+    () => createLinenTexture('#645142', maxAnisotropy, 4),
+    [maxAnisotropy]
+  );
+  const contactShadowTex = useMemo(() => createContactShadowTexture(), []);
 
   const walnutTexture = useMemo(
     () => createWalnutTexture(maxAnisotropy),
     [maxAnisotropy]
   );
 
-  // Geometries for thick upholstered cushions, curved frame, and padded armrests
-  const { seatGeo, backGeo, armGeo, baseGeo } = useMemo(() => {
-    const sGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.84, 0.86, 0.14), {
-      depth: 0.17,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.035,
-      bevelSegments: 4,
-    });
-    sGeo.rotateX(-Math.PI / 2);
+  // Geometries for thick upholstered cushions, curved frame, armrests, throw pillows & folded blanket
+  const { seatGeo, backGeo, armGeo, baseGeo, squarePillowGeo, lumbarPillowGeo, throwBlanketGeo } =
+    useMemo(() => {
+      const sGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.84, 0.86, 0.14), {
+        depth: 0.17,
+        bevelEnabled: true,
+        bevelThickness: 0.042,
+        bevelSize: 0.036,
+        bevelSegments: 2,
+        curveSegments: 8,
+      });
+      sGeo.rotateX(-Math.PI / 2);
 
-    const bGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.82, 0.22, 0.08), {
-      depth: 0.42,
-      bevelEnabled: true,
-      bevelThickness: 0.038,
-      bevelSize: 0.03,
-      bevelSegments: 4,
-    });
-    bGeo.rotateX(-Math.PI / 2);
+      const bGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.82, 0.22, 0.08), {
+        depth: 0.42,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.032,
+        bevelSegments: 2,
+        curveSegments: 8,
+      });
+      bGeo.rotateX(-Math.PI / 2);
 
-    const aGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.24, 0.96, 0.11), {
-      depth: 0.44,
-      bevelEnabled: true,
-      bevelThickness: 0.045,
-      bevelSize: 0.04,
-      bevelSegments: 4,
-    });
-    aGeo.rotateX(-Math.PI / 2);
+      const aGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.24, 0.96, 0.11), {
+        depth: 0.44,
+        bevelEnabled: true,
+        bevelThickness: 0.046,
+        bevelSize: 0.04,
+        bevelSegments: 2,
+        curveSegments: 8,
+      });
+      aGeo.rotateX(-Math.PI / 2);
 
-    const bsGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(2.74, 0.96, 0.18), {
-      depth: 0.14,
-      bevelEnabled: true,
-      bevelThickness: 0.025,
-      bevelSize: 0.025,
-      bevelSegments: 3,
-    });
-    bsGeo.rotateX(-Math.PI / 2);
+      const bsGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(2.74, 0.96, 0.18), {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.025,
+        bevelSegments: 2,
+        curveSegments: 8,
+      });
+      bsGeo.rotateX(-Math.PI / 2);
 
-    return { seatGeo: sGeo, backGeo: bGeo, armGeo: aGeo, baseGeo: bsGeo };
-  }, []);
+      const sqPillow = new THREE.ExtrudeGeometry(createRoundedRectShape(0.38, 0.11, 0.045), {
+        depth: 0.36,
+        bevelEnabled: true,
+        bevelThickness: 0.035,
+        bevelSize: 0.03,
+        bevelSegments: 2,
+        curveSegments: 6,
+      });
+      sqPillow.rotateX(-Math.PI / 2);
+      sqPillow.center();
+
+      const lmPillow = new THREE.ExtrudeGeometry(createRoundedRectShape(0.46, 0.095, 0.04), {
+        depth: 0.24,
+        bevelEnabled: true,
+        bevelThickness: 0.03,
+        bevelSize: 0.025,
+        bevelSegments: 2,
+        curveSegments: 6,
+      });
+      lmPillow.rotateX(-Math.PI / 2);
+      lmPillow.center();
+
+      // Softly draped throw fold geometry
+      const throwShape = new THREE.Shape();
+      throwShape.moveTo(-0.22, -0.02);
+      throwShape.quadraticCurveTo(0.0, 0.03, 0.22, -0.01);
+      throwShape.quadraticCurveTo(0.31, -0.04, 0.34, -0.26);
+      throwShape.lineTo(0.29, -0.26);
+      throwShape.quadraticCurveTo(0.26, -0.07, 0.19, -0.04);
+      throwShape.quadraticCurveTo(0.0, 0.0, -0.22, -0.05);
+      throwShape.closePath();
+      const tbGeo = new THREE.ExtrudeGeometry(throwShape, {
+        depth: 0.56,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 2,
+        curveSegments: 6,
+      });
+      tbGeo.center();
+
+      return {
+        seatGeo: sGeo,
+        backGeo: bGeo,
+        armGeo: aGeo,
+        baseGeo: bsGeo,
+        squarePillowGeo: sqPillow,
+        lumbarPillowGeo: lmPillow,
+        throwBlanketGeo: tbGeo,
+      };
+    }, []);
 
   useEffect(() => {
     return () => {
@@ -103,8 +178,11 @@ export const CurvedSofa = memo(function CurvedSofa({
       backGeo.dispose();
       armGeo.dispose();
       baseGeo.dispose();
+      squarePillowGeo.dispose();
+      lumbarPillowGeo.dispose();
+      throwBlanketGeo.dispose();
     };
-  }, [seatGeo, backGeo, armGeo, baseGeo]);
+  }, [seatGeo, backGeo, armGeo, baseGeo, squarePillowGeo, lumbarPillowGeo, throwBlanketGeo]);
 
   const emissiveHex = isSelected ? '#173A4A' : isHovered ? '#102A36' : '#000000';
   const emissiveIntensity = isSelected ? 0.28 : isHovered ? 0.18 : 0;
@@ -152,12 +230,31 @@ export const CurvedSofa = memo(function CurvedSofa({
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >
+      {/* Soft Ground Contact Shadow beneath Sofa Footprint */}
+      <mesh position={[0, 0.02, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[3.15, 1.38]} />
+        <meshBasicMaterial
+          map={contactShadowTex}
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+        />
+      </mesh>
+
       {/* Four Turned Walnut Legs + Brass Ferrules */}
       {legOffsets.map(([lx, lz], i) => (
         <group key={i} position={[lx, 0, lz]}>
           <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.028, 0.018, 0.16, 18]} />
-            <meshStandardMaterial map={walnutTexture} roughness={0.42} metalness={0.04} />
+            <meshStandardMaterial
+              map={walnutTexture}
+              bumpMap={woodBump}
+              bumpScale={0.004}
+              roughness={0.42}
+              metalness={0.04}
+            />
           </mesh>
           <mesh position={[0, 0.012, 0]}>
             <cylinderGeometry args={[0.019, 0.017, 0.024, 18]} />
@@ -170,7 +267,9 @@ export const CurvedSofa = memo(function CurvedSofa({
       <mesh geometry={baseGeo} position={[0, 0.15, 0.02]} castShadow receiveShadow>
         <meshStandardMaterial
           map={boucleTexture}
-          roughness={0.92}
+          bumpMap={boucleBump}
+          bumpScale={0.008}
+          roughness={0.93}
           metalness={0.0}
           emissive={emissiveHex}
           emissiveIntensity={emissiveIntensity}
@@ -184,7 +283,9 @@ export const CurvedSofa = memo(function CurvedSofa({
           <mesh geometry={seatGeo} position={[0, 0.28, 0.06]} castShadow receiveShadow>
             <meshStandardMaterial
               map={boucleTexture}
-              roughness={0.93}
+              bumpMap={boucleBump}
+              bumpScale={0.009}
+              roughness={0.94}
               metalness={0.0}
               emissive={emissiveHex}
               emissiveIntensity={emissiveIntensity}
@@ -201,7 +302,9 @@ export const CurvedSofa = memo(function CurvedSofa({
           >
             <meshStandardMaterial
               map={boucleTexture}
-              roughness={0.93}
+              bumpMap={boucleBump}
+              bumpScale={0.009}
+              roughness={0.94}
               metalness={0.0}
               emissive={emissiveHex}
               emissiveIntensity={emissiveIntensity}
@@ -220,7 +323,9 @@ export const CurvedSofa = memo(function CurvedSofa({
       >
         <meshStandardMaterial
           map={boucleTexture}
-          roughness={0.93}
+          bumpMap={boucleBump}
+          bumpScale={0.009}
+          roughness={0.94}
           metalness={0.0}
           emissive={emissiveHex}
           emissiveIntensity={emissiveIntensity}
@@ -235,10 +340,97 @@ export const CurvedSofa = memo(function CurvedSofa({
       >
         <meshStandardMaterial
           map={boucleTexture}
-          roughness={0.93}
+          bumpMap={boucleBump}
+          bumpScale={0.009}
+          roughness={0.94}
           metalness={0.0}
           emissive={emissiveHex}
           emissiveIntensity={emissiveIntensity}
+        />
+      </mesh>
+
+      {/* Tailored Accent Throw Pillows for Lived-In Residential Depth */}
+      <group name="SofaThrowPillows">
+        {/* Left Corner Layered Pillows */}
+        <mesh
+          geometry={squarePillowGeo}
+          position={[-0.96, 0.65, -0.11]}
+          rotation={[-0.24, 0.42, -0.08]}
+          receiveShadow
+        >
+          <meshStandardMaterial
+            map={clayPillowTex}
+            bumpMap={boucleBump}
+            bumpScale={0.005}
+            roughness={0.92}
+            emissive={emissiveHex}
+            emissiveIntensity={emissiveIntensity * 0.6}
+          />
+        </mesh>
+        <mesh
+          geometry={lumbarPillowGeo}
+          position={[-0.84, 0.59, 0.04]}
+          rotation={[-0.32, 0.52, -0.06]}
+          receiveShadow
+        >
+          <meshStandardMaterial
+            map={throwLinenTex}
+            bumpMap={boucleBump}
+            bumpScale={0.005}
+            roughness={0.9}
+            emissive={emissiveHex}
+            emissiveIntensity={emissiveIntensity * 0.6}
+          />
+        </mesh>
+
+        {/* Right Corner Layered Pillows */}
+        <mesh
+          geometry={squarePillowGeo}
+          position={[0.96, 0.65, -0.11]}
+          rotation={[-0.22, -0.44, 0.09]}
+          receiveShadow
+        >
+          <meshStandardMaterial
+            map={umberPillowTex}
+            bumpMap={boucleBump}
+            bumpScale={0.005}
+            roughness={0.92}
+            emissive={emissiveHex}
+            emissiveIntensity={emissiveIntensity * 0.6}
+          />
+        </mesh>
+        <mesh
+          geometry={lumbarPillowGeo}
+          position={[0.82, 0.59, 0.04]}
+          rotation={[-0.3, -0.48, 0.07]}
+          receiveShadow
+        >
+          <meshStandardMaterial
+            map={clayPillowTex}
+            bumpMap={boucleBump}
+            bumpScale={0.005}
+            roughness={0.9}
+            emissive={emissiveHex}
+            emissiveIntensity={emissiveIntensity * 0.6}
+          />
+        </mesh>
+      </group>
+
+      {/* Soft Cashmere Knit Throw Draped over Right Seat & Armrest */}
+      <mesh
+        geometry={throwBlanketGeo}
+        position={[1.18, 0.63, 0.16]}
+        rotation={[0.04, -0.22, -0.12]}
+        receiveShadow
+      >
+        <meshStandardMaterial
+          map={throwLinenTex}
+          bumpMap={boucleBump}
+          bumpScale={0.007}
+          color="#DCD0BF"
+          roughness={0.95}
+          emissive={emissiveHex}
+          emissiveIntensity={emissiveIntensity * 0.5}
         />
       </mesh>
     </group>

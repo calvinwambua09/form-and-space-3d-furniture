@@ -18,10 +18,25 @@ export function LightingMenu({
   variant = 'dock',
 }: LightingMenuProps) {
   const [open, setOpen] = useState(false);
+  const [popoverAlign, setPopoverAlign] = useState<'left' | 'right'>('right');
   const rootRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   const current = LIGHTING_PRESETS[activePreset];
+
+  // Choose left vs right popover alignment dynamically so it never clips off 320px-430px edges
+  useEffect(() => {
+    if (!open || !rootRef.current || typeof window === 'undefined') return;
+    const rect = rootRef.current.getBoundingClientRect();
+    const popoverWidth = Math.min(256, window.innerWidth - 24);
+    const fitsRight = rect.right >= popoverWidth + 12;
+    const fitsLeft = window.innerWidth - rect.left >= popoverWidth + 12;
+    if (!fitsRight && fitsLeft) {
+      setPopoverAlign('left');
+    } else {
+      setPopoverAlign('right');
+    }
+  }, [open]);
 
   // Close menu on outside click or Escape key
   useEffect(() => {
@@ -67,12 +82,12 @@ export function LightingMenu({
 
   const triggerClasses =
     variant === 'hero'
-      ? `inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-[#140F0C]/88 border font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap ${
+      ? `inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap ${
           open
             ? 'border-accent-blue text-accent-blue'
             : 'border-white/25 text-white hover:border-accent-blue'
         }`
-      : `inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+      : `inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
           open
             ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
             : 'border-white/20 text-white/90 hover:border-accent-blue'
@@ -109,7 +124,9 @@ export function LightingMenu({
           ref={popoverRef}
           role="menu"
           aria-label="Scene lighting presets"
-          className="absolute bottom-full right-0 mb-2.5 z-50 w-64 rounded-md bg-[#140F0C]/95 border border-white/20 p-2 shadow-lg flex flex-col gap-1"
+          className={`absolute bottom-full mb-2.5 z-50 w-[min(16rem,calc(100vw-2rem))] max-h-[60dvh] overflow-y-auto rounded-md bg-[#140F0C]/95 border border-white/20 p-2 shadow-lg flex flex-col gap-1 ${
+            popoverAlign === 'left' ? 'left-0' : 'right-0'
+          }`}
         >
           <div className="px-2.5 py-1.5 border-b border-white/10 flex items-center justify-between">
             <span className="font-label text-label-sm uppercase tracking-widest text-white/60">

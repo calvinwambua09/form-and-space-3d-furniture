@@ -18,7 +18,9 @@ import {
   type RoomCustomization,
   type RoomId,
   type RoomSurfaceId,
+  type WallArtStyleId,
 } from '../../data/showroomCatalog';
+import type { CatalogPlacementFilter } from './AddFurnitureMenu';
 import { Hero } from '../Hero/Hero';
 import { ProductHotspot } from '../ProductHotspot/ProductHotspot';
 import type { CalloutAnchorMap, HotspotAnchorMap } from '../Scene/ShowroomScene';
@@ -162,12 +164,21 @@ export function Showroom({
     []
   );
 
+  const [canvasMounted, setCanvasMounted] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [loaderDismissed, setLoaderDismissed] = useState(false);
   const [isCanvasInView, setIsCanvasInView] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(
     () => typeof document === 'undefined' || !document.hidden
   );
+
+  // Paint Hero & Navigation on Frame 0 before hydrating the WebGL canvas & 3D scene chunks
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      setCanvasMounted(true);
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, []);
   const [hoveredProductId, setHoveredProductId] = useState<ProductId | null>(null);
   const [showHotspots, setShowHotspots] = useState(true);
   const [dockExpanded, setDockExpanded] = useState(true);
@@ -177,8 +188,10 @@ export function Showroom({
   const [gyroEnabled, setGyroEnabled] = useState(false);
   const [lightingPreset, setLightingPreset] = useState<LightingPresetId>('morning');
   const [roomConfig, setRoomConfig] = useState<RoomCustomization>(DEFAULT_ROOM_CUSTOMIZATION);
+  const [wallArtStyle, setWallArtStyle] = useState<WallArtStyleId>('bas-relief');
   const [roomEditorOpen, setRoomEditorOpen] = useState(false);
   const [addFurnitureOpen, setAddFurnitureOpen] = useState(false);
+  const [addCatalogFilter, setAddCatalogFilter] = useState<CatalogPlacementFilter>('all');
   const [activeSurface, setActiveSurface] = useState<RoomSurfaceId>('allWalls');
   const [hoveredSurface, setHoveredSurface] = useState<RoomSurfaceId | null>(null);
   const [hoveredCalloutSurface, setHoveredCalloutSurface] = useState<RoomSurfaceId | null>(null);
@@ -191,6 +204,7 @@ export function Showroom({
   const [storyStep, setStoryStep] = useState<1 | 2>(1);
   const [cursorSwayAllowedByScroll, setCursorSwayAllowedByScroll] = useState(true);
   const [isDesktopStory, setIsDesktopStory] = useState(false);
+  const [isTouchOrNarrow, setIsTouchOrNarrow] = useState(false);
 
   const heroScrollRef = useRef<HTMLDivElement | null>(null);
   const storyOverlayRef = useRef<HTMLDivElement | null>(null);
@@ -228,22 +242,37 @@ export function Showroom({
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  // Track desktop vs mobile + reduced motion for Scroll Storytelling track height
+  // Track desktop vs mobile + reduced motion + touch pointer for Scroll Storytelling & touch-scroll ergonomics
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mqDesktop = window.matchMedia('(min-width: 768px)');
     const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mqCoarse = window.matchMedia('(pointer: coarse)');
     const update = () => {
       setIsDesktopStory(mqDesktop.matches && !mqMotion.matches);
+      setIsTouchOrNarrow(mqCoarse.matches || !mqDesktop.matches);
     };
     update();
     mqDesktop.addEventListener('change', update);
     mqMotion.addEventListener('change', update);
+    mqCoarse.addEventListener('change', update);
     return () => {
       mqDesktop.removeEventListener('change', update);
       mqMotion.removeEventListener('change', update);
+      mqCoarse.removeEventListener('change', update);
     };
   }, []);
+
+  // Prevent mobile drawer/dock collision by collapsing the bottom dock when an inspector opens on < 768px
+  const hasDrawerOpen = Boolean(
+    selectedProductId || selectedPlacedId || roomEditorOpen || addFurnitureOpen
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !hasDrawerOpen) return;
+    if (window.innerWidth < 768) {
+      setDockExpanded(false);
+    }
+  }, [hasDrawerOpen]);
 
   // Smooth fade-out of non-blocking 3D loading status badge once WebGL scene mounts
   useEffect(() => {
@@ -466,6 +495,43 @@ export function Showroom({
       const spec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === catalogKey);
       if (!spec) return;
 
+      const existingInRoom = placedItems.filter((i) => i.room === activeRoom);
+
+      if (spec.placement === 'wall') {
+        const wallSpots: Array<{ wallSide: 'back' | 'left'; x: number; y: number; z: number; rotY: number }> = [
+          { wallSide: 'back', x: 1.5, y: 2.02, z: -2.742, rotY: 0 },
+          { wallSide: 'back', x: -1.95, y: 2.02, z: -2.742, rotY: 0 },
+          { wallSide: 'left', x: -3.542, y: 2.02, z: 1.55, rotY: Math.PI / 2 },
+          { wallSide: 'left', x: -3.475, y: 2.02, z: -0.7, rotY: Math.PI / 2 },
+          { wallSide: 'left', x: -3.542, y: 2.02, z: 2.45, rotY: Math.PI / 2 },
+        ];
+        const existingWallCount = existingInRoom.filter((i) => {
+          const itemSpec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === i.catalogKey);
+          return itemSpec?.placement === 'wall';
+        }).length;
+        const spot = wallSpots[existingWallCount % wallSpots.length];
+
+        const newItem: PlacedFurnitureItem = {
+          instanceId: `placed-${nextPlacedIdRef.current++}`,
+          catalogKey,
+          room: activeRoom,
+          x: spot.x,
+          y: spot.y,
+          z: spot.z,
+          rotY: spot.rotY,
+          wallSide: spot.wallSide,
+          finishId: spec.defaultFinish,
+          artStyleId: spec.defaultArtStyle,
+        };
+
+        setPlacedItems((prev) => [...prev, newItem]);
+        onSelectProduct(null);
+        setRoomEditorOpen(false);
+        setAddFurnitureOpen(false);
+        setSelectedPlacedId(newItem.instanceId);
+        return;
+      }
+
       const spawnSpots: Array<[number, number, number]> = [
         [1.55, 0.55, -0.45],
         [-1.95, 0.45, 0.55],
@@ -473,9 +539,12 @@ export function Showroom({
         [-2.05, 1.55, 0.4],
         [0.45, 1.65, 0],
       ];
-      const existingCount = placedItems.filter((i) => i.room === activeRoom).length;
-      const spot = spawnSpots[existingCount % spawnSpots.length];
-      const jitter = Math.floor(existingCount / spawnSpots.length) * 0.25;
+      const existingFloorCount = existingInRoom.filter((i) => {
+        const itemSpec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === i.catalogKey);
+        return itemSpec?.placement !== 'wall';
+      }).length;
+      const spot = spawnSpots[existingFloorCount % spawnSpots.length];
+      const jitter = Math.floor(existingFloorCount / spawnSpots.length) * 0.25;
 
       const newItem: PlacedFurnitureItem = {
         instanceId: `placed-${nextPlacedIdRef.current++}`,
@@ -516,11 +585,13 @@ export function Showroom({
   );
 
   const handleDuplicatePlaced = useCallback((source: PlacedFurnitureItem) => {
+    const spec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === source.catalogKey);
+    const isWall = spec?.placement === 'wall';
     const dup: PlacedFurnitureItem = {
       ...source,
       instanceId: `placed-${nextPlacedIdRef.current++}`,
-      x: Math.min(2.3, source.x + 0.45),
-      z: Math.min(2.3, source.z + 0.25),
+      x: isWall && source.wallSide !== 'left' ? Math.min(1.9, source.x + 0.55) : isWall ? source.x : Math.min(2.3, source.x + 0.45),
+      z: isWall && source.wallSide === 'left' ? Math.min(2.6, source.z + 0.55) : isWall ? source.z : Math.min(2.3, source.z + 0.25),
     };
     setPlacedItems((prev) => [...prev, dup]);
     setSelectedPlacedId(dup.instanceId);
@@ -662,6 +733,15 @@ export function Showroom({
 
   const activeRoomConfig = ROOM_SCENES[activeRoom];
   const frameloopActive = isCanvasInView && isTabVisible;
+  const isInteractiveMode =
+    inShowroomMode ||
+    vrMode ||
+    Boolean(selectedProductId) ||
+    Boolean(selectedPlacedId) ||
+    roomEditorOpen ||
+    addFurnitureOpen ||
+    isFullscreen;
+  const interactiveCanvasEnabled = !isTouchOrNarrow || isInteractiveMode;
 
   return (
     <section
@@ -670,10 +750,10 @@ export function Showroom({
       aria-label="Interactive 3D Furniture Showroom"
       className={`relative w-full bg-[#EFE9DF] ${
         isFullscreen || vrMode
-          ? 'fixed inset-0 z-[80] h-screen'
+          ? 'fixed inset-0 z-[80] h-[100dvh]'
           : storyTrackActive
-            ? 'h-[185vh]'
-            : 'h-screen min-h-[640px]'
+            ? 'h-[185dvh]'
+            : 'h-[100dvh] min-h-[540px] [@media(max-height:500px)]:min-h-[420px]'
       }`}
     >
       <div
@@ -682,61 +762,64 @@ export function Showroom({
           isFullscreen || vrMode
             ? 'h-full relative'
             : storyTrackActive
-              ? 'sticky top-0 h-screen'
+              ? 'sticky top-0 h-[100dvh]'
               : 'relative h-full'
         }`}
       >
-        {/* Lazy-Loaded Live 3D Architectural Pavilion Canvas (does not block initial Hero LCP) */}
-        <Suspense fallback={null}>
-          <ShowroomScene
-            activeRoom={activeRoom}
-            lightingPreset={lightingPreset}
-            roomConfig={roomConfig}
-            activeSurface={roomEditorOpen ? activeSurface : null}
-            hoveredSurface={hoveredSurface}
-            furnitureTransforms={furnitureTransforms}
-            placedItems={placedItems}
-            selectedPlacedId={selectedPlacedId}
-            hoveredPlacedId={hoveredPlacedId}
-            cameraGoal={cameraGoal}
-            selectedProductId={selectedProductId}
-            hoveredProductId={hoveredProductId}
-            finishes={finishes}
-            interactiveEnabled={true}
-            frameloopActive={frameloopActive}
-            showHotspots={showHotspots}
-            hotspotAnchors={hotspotAnchors}
-            calloutAnchors={calloutAnchors}
-            scrollProgressRef={scrollProgressRef}
-            scrollSyncEnabled={
-              !inShowroomMode &&
-              !vrMode &&
-              !selectedProductId &&
-              !selectedPlacedId &&
-              !roomEditorOpen &&
-              !addFurnitureOpen
-            }
-            cursorSwayEnabled={
-              !inShowroomMode &&
-              !vrMode &&
-              !selectedProductId &&
-              !selectedPlacedId &&
-              !roomEditorOpen &&
-              !addFurnitureOpen &&
-              cursorSwayAllowedByScroll
-            }
-            vrMode={vrMode}
-            vrIpdMm={vrIpdMm}
-            gyroEnabled={gyroEnabled}
-            onSelectProduct={handleSelectProduct}
-            onHoverChange={setHoveredProductId}
-            onSelectPlaced={handleSelectPlaced}
-            onHoverPlaced={setHoveredPlacedId}
-            onSelectSurface={handleSelectSurface}
-            onHoverSurface={setHoveredSurface}
-            onSceneReady={handleSceneReady}
-          />
-        </Suspense>
+        {/* Lazy-Loaded Live 3D Architectural Pavilion Canvas (mounts after Frame 0 Hero paint) */}
+        {canvasMounted && (
+          <Suspense fallback={null}>
+            <ShowroomScene
+              activeRoom={activeRoom}
+              lightingPreset={lightingPreset}
+              roomConfig={roomConfig}
+              activeSurface={roomEditorOpen ? activeSurface : null}
+              hoveredSurface={hoveredSurface}
+              furnitureTransforms={furnitureTransforms}
+              placedItems={placedItems}
+              selectedPlacedId={selectedPlacedId}
+              hoveredPlacedId={hoveredPlacedId}
+              cameraGoal={cameraGoal}
+              selectedProductId={selectedProductId}
+              hoveredProductId={hoveredProductId}
+              finishes={finishes}
+              wallArtStyle={wallArtStyle}
+              interactiveEnabled={interactiveCanvasEnabled}
+              frameloopActive={frameloopActive}
+              showHotspots={showHotspots}
+              hotspotAnchors={hotspotAnchors}
+              calloutAnchors={calloutAnchors}
+              scrollProgressRef={scrollProgressRef}
+              scrollSyncEnabled={
+                !inShowroomMode &&
+                !vrMode &&
+                !selectedProductId &&
+                !selectedPlacedId &&
+                !roomEditorOpen &&
+                !addFurnitureOpen
+              }
+              cursorSwayEnabled={
+                !inShowroomMode &&
+                !vrMode &&
+                !selectedProductId &&
+                !selectedPlacedId &&
+                !roomEditorOpen &&
+                !addFurnitureOpen &&
+                cursorSwayAllowedByScroll
+              }
+              vrMode={vrMode}
+              vrIpdMm={vrIpdMm}
+              gyroEnabled={gyroEnabled}
+              onSelectProduct={handleSelectProduct}
+              onHoverChange={setHoveredProductId}
+              onSelectPlaced={handleSelectPlaced}
+              onHoverPlaced={setHoveredPlacedId}
+              onSelectSurface={handleSelectSurface}
+              onHoverSurface={setHoveredSurface}
+              onSceneReady={handleSceneReady}
+            />
+          </Suspense>
+        )}
 
         {/* Projected 3D Hotspots in Main React Tree (filtered by active room) */}
         {HOTSPOT_PRODUCT_IDS.map((pid) => (
@@ -780,12 +863,22 @@ export function Showroom({
             ref={loaderRef}
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-3 px-4 py-2 rounded-sm bg-[#140F0C]/85 border border-white/15 text-white shadow-sm"
+            className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 inline-flex flex-col gap-1.5 px-4 py-2 rounded-sm bg-[#140F0C]/85 border border-white/15 text-white shadow-sm"
           >
-            <span className="w-2 h-2 rounded-full bg-accent-blue animate-pulse" aria-hidden="true" />
-            <span className="font-label text-label-sm uppercase tracking-widest text-white/90 whitespace-nowrap">
-              Preparing 3D Pavilion…
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span
+                className="material-symbols-outlined text-body-md text-accent-blue"
+                aria-hidden="true"
+              >
+                view_in_ar
+              </span>
+              <span className="font-label text-label-sm uppercase tracking-widest text-white/90 whitespace-nowrap">
+                Preparing 3D Pavilion…
+              </span>
+            </div>
+            <div className="w-full h-0.5 bg-white/15 overflow-hidden rounded-full">
+              <div className="h-full w-1/2 bg-accent-blue rounded-full transition-transform duration-500" />
+            </div>
           </div>
         )}
 
@@ -872,12 +965,15 @@ export function Showroom({
           !addFurnitureOpen &&
           !isFullscreen &&
           sceneReady && (
-            <div className="absolute bottom-3 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:right-6 lg:right-12 z-30 flex flex-wrap items-center justify-start sm:justify-end gap-2">
+            <div className="absolute bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-6 sm:right-6 lg:right-12 z-30 flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2">
               <MagneticButton
                 type="button"
                 strength={0.2}
-                onClick={() => setAddFurnitureOpen(true)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  setAddCatalogFilter('all');
+                  setAddFurnitureOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
                   add_box
@@ -888,8 +984,23 @@ export function Showroom({
               <MagneticButton
                 type="button"
                 strength={0.2}
+                onClick={() => {
+                  setAddCatalogFilter('wall');
+                  setAddFurnitureOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                  gallery_thumbnail
+                </span>
+                <span>Wall Art</span>
+              </MagneticButton>
+
+              <MagneticButton
+                type="button"
+                strength={0.2}
                 onClick={() => handleSelectSurface('allWalls')}
-                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
                   format_paint
@@ -903,7 +1014,7 @@ export function Showroom({
                 variant="hero"
               />
 
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-[#140F0C]/85 border border-white/25 text-white">
+              <div className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full min-h-[40px] sm:min-h-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-sm bg-[#140F0C]/85 border border-white/25 text-white">
                 <button
                   type="button"
                   onClick={onToggleMute}
@@ -945,7 +1056,7 @@ export function Showroom({
                     value={Math.round(pianoVolume * 100)}
                     onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
                     aria-label="Soft piano volume"
-                    className="w-16 accent-[#38BDF8] cursor-pointer"
+                    className="w-12 sm:w-16 accent-[#38BDF8] cursor-pointer"
                   />
                   <span className="tabular-nums w-8 text-right">
                     {Math.round(pianoVolume * 100)}%
@@ -958,7 +1069,7 @@ export function Showroom({
                 strength={0.2}
                 onClick={handleToggleVrMode}
                 aria-pressed={vrMode}
-                className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
                   vrpano
@@ -970,7 +1081,7 @@ export function Showroom({
 
         {/* Hover Tooltip when hovering 3D furniture, added piece, or paintable room surface */}
         {hoveredProductId && hoveredProductId !== selectedProductId ? (
-          <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-accent-blue/60 text-white">
+          <div className="pointer-events-none absolute top-20 sm:top-24 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] truncate px-3.5 sm:px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-accent-blue/60 text-white">
             <span className="font-title text-body-sm">
               {SHOWROOM_PRODUCTS[hoveredProductId].name}
             </span>
@@ -982,7 +1093,7 @@ export function Showroom({
             </span>
           </div>
         ) : hoveredPlacedId && hoveredPlacedId !== selectedPlacedId ? (
-          <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-accent-blue/60 text-white">
+          <div className="pointer-events-none absolute top-20 sm:top-24 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] truncate px-3.5 sm:px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-accent-blue/60 text-white">
             <span className="font-title text-body-sm">
               {(() => {
                 const item = placedItems.find((i) => i.instanceId === hoveredPlacedId);
@@ -1000,7 +1111,7 @@ export function Showroom({
             </span>
           </div>
         ) : hoveredSurface ? (
-          <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-white/30 text-white">
+          <div className="pointer-events-none absolute top-20 sm:top-24 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] truncate px-3.5 sm:px-4 py-1.5 rounded-sm bg-[#140F0C]/90 border border-white/30 text-white">
             <span className="font-title text-body-sm">
               {ROOM_SURFACE_LABELS[hoveredSurface]}
             </span>
@@ -1015,13 +1126,22 @@ export function Showroom({
 
         {/* Lazy-Loaded Floating Product Information Panel */}
         {selectedProductId && (
-          <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+          <div className="pointer-events-none absolute top-[4.75rem] sm:top-24 left-4 sm:left-6 lg:left-12 z-30 max-w-[calc(100vw-2rem)]">
             <Suspense fallback={null}>
               <ProductPanel
                 productId={selectedProductId}
                 activeFinishId={finishes[selectedProductId]}
+                activeWallArtStyle={wallArtStyle}
                 transform={furnitureTransforms[selectedProductId] ?? ZERO_TRANSFORM}
                 onSelectFinish={onSelectFinish}
+                onSelectWallArtStyle={setWallArtStyle}
+                onBrowseWallArtifacts={() => {
+                  onSelectProduct(null);
+                  setSelectedPlacedId(null);
+                  setRoomEditorOpen(false);
+                  setAddCatalogFilter('wall');
+                  setAddFurnitureOpen(true);
+                }}
                 onUpdateTransform={handleUpdateTransform}
                 onFocusCamera={handleFocusCamera}
                 onClose={() => onSelectProduct(null)}
@@ -1037,7 +1157,7 @@ export function Showroom({
             const activeItem = placedItems.find((i) => i.instanceId === selectedPlacedId);
             if (!activeItem) return null;
             return (
-              <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+              <div className="pointer-events-none absolute top-[4.75rem] sm:top-24 left-4 sm:left-6 lg:left-12 z-30 max-w-[calc(100vw-2rem)]">
                 <Suspense fallback={null}>
                   <PlacedPiecePanel
                     item={activeItem}
@@ -1053,7 +1173,7 @@ export function Showroom({
 
         {/* Lazy-Loaded Floating Room Paint & Surfaces Studio Panel */}
         {roomEditorOpen && !selectedProductId && !selectedPlacedId && (
-          <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+          <div className="pointer-events-none absolute top-[4.75rem] sm:top-24 left-4 sm:left-6 lg:left-12 z-30 max-w-[calc(100vw-2rem)]">
             <Suspense fallback={null}>
               <RoomEditorPanel
                 open={roomEditorOpen}
@@ -1070,11 +1190,12 @@ export function Showroom({
 
         {/* Lazy-Loaded Floating Add Furniture Library Drawer */}
         {addFurnitureOpen && !selectedProductId && !selectedPlacedId && !roomEditorOpen && (
-          <div className="pointer-events-none absolute top-24 left-4 sm:left-6 lg:left-12 z-30">
+          <div className="pointer-events-none absolute top-[4.75rem] sm:top-24 left-4 sm:left-6 lg:left-12 z-30 max-w-[calc(100vw-2rem)]">
             <Suspense fallback={null}>
               <AddFurnitureMenu
                 open={addFurnitureOpen}
                 activeRoom={activeRoom}
+                initialFilter={addCatalogFilter}
                 placedInRoom={placedItems.filter((i) => i.room === activeRoom)}
                 onAddPiece={handleAddFurniturePiece}
                 onSelectPlaced={handleSelectPlaced}
@@ -1112,11 +1233,11 @@ export function Showroom({
             roomEditorOpen ||
             addFurnitureOpen ||
             isFullscreen) && (
-          <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(1040px,95vw)] flex flex-col items-center">
+          <div className="pointer-events-none absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 w-[min(1040px,calc(100vw-1.5rem))] flex flex-col items-center">
             <button
               type="button"
               onClick={() => setDockExpanded((prev) => !prev)}
-              className="pointer-events-auto mb-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-sm bg-[#140F0C]/92 border border-white/15 text-white/90 font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer"
+              className="pointer-events-auto mb-2 min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:py-1 rounded-sm bg-[#140F0C]/92 border border-white/15 text-white/90 font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                 {dockExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up'}
@@ -1125,7 +1246,7 @@ export function Showroom({
             </button>
 
             {dockExpanded && (
-              <div className="pointer-events-auto w-full rounded-md bg-[#140F0C]/92 border border-white/15 text-white px-4 py-3 flex flex-col gap-2.5">
+              <div className="pointer-events-auto w-full max-h-[46dvh] overflow-y-auto rounded-md bg-[#140F0C]/92 border border-white/15 text-white px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col gap-2.5">
                 {/* Top Row: Room Suite Transitions + Utility Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
                   <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Room suites">
@@ -1140,7 +1261,7 @@ export function Showroom({
                           type="button"
                           onClick={() => handleSwitchRoom(rid)}
                           aria-pressed={active}
-                          className={`px-3 py-1 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                          className={`min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
                             active
                               ? 'bg-white text-[#140F0C] font-semibold'
                               : 'bg-white/8 text-white/80 hover:bg-white/16'
@@ -1152,18 +1273,21 @@ export function Showroom({
                     })}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         onSelectProduct(null);
                         setSelectedPlacedId(null);
                         setRoomEditorOpen(false);
-                        setAddFurnitureOpen((prev) => !prev);
+                        setAddCatalogFilter('all');
+                        setAddFurnitureOpen((prev) =>
+                          prev && addCatalogFilter === 'all' ? false : true
+                        );
                       }}
-                      aria-pressed={addFurnitureOpen}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
-                        addFurnitureOpen
+                      aria-pressed={addFurnitureOpen && addCatalogFilter !== 'wall'}
+                      className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        addFurnitureOpen && addCatalogFilter !== 'wall'
                           ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
                           : 'border-white/20 text-white/90 hover:border-accent-blue'
                       }`}
@@ -1179,11 +1303,35 @@ export function Showroom({
                       onClick={() => {
                         onSelectProduct(null);
                         setSelectedPlacedId(null);
+                        setRoomEditorOpen(false);
+                        setAddCatalogFilter('wall');
+                        setAddFurnitureOpen((prev) =>
+                          prev && addCatalogFilter === 'wall' ? false : true
+                        );
+                      }}
+                      aria-pressed={addFurnitureOpen && addCatalogFilter === 'wall'}
+                      className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        addFurnitureOpen && addCatalogFilter === 'wall'
+                          ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
+                          : 'border-white/20 text-white/90 hover:border-accent-blue'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                        gallery_thumbnail
+                      </span>
+                      <span>Wall Art</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectProduct(null);
+                        setSelectedPlacedId(null);
                         setAddFurnitureOpen(false);
                         setRoomEditorOpen((prev) => !prev);
                       }}
                       aria-pressed={roomEditorOpen}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
                         roomEditorOpen
                           ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
                           : 'border-white/20 text-white/90 hover:border-accent-blue'
@@ -1202,7 +1350,7 @@ export function Showroom({
                     />
 
                     <div
-                      className="inline-flex items-center rounded-sm border border-white/20 overflow-hidden"
+                      className="inline-flex flex-wrap items-center max-w-full rounded-sm border border-white/20"
                       role="group"
                       aria-label="Showroom background audio and soft piano volume controls"
                     >
@@ -1211,7 +1359,7 @@ export function Showroom({
                         onClick={onToggleMute}
                         aria-pressed={!isMuted}
                         aria-label={isMuted ? 'Unmute showroom soundscape' : 'Mute showroom soundscape'}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-1 font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
                           !isMuted
                             ? 'bg-accent-blue/15 text-accent-blue'
                             : 'text-white/75 hover:text-white'
@@ -1228,7 +1376,7 @@ export function Showroom({
                           onChangeSoundscapeMode(soundscapeMode === 'piano' ? 'room' : 'piano')
                         }
                         title="Switch between Soft Piano and Ambient Room Tone"
-                        className="px-2.5 py-1 border-l border-white/15 font-mono text-mono-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+                        className="min-h-[38px] sm:min-h-0 px-2.5 py-1 border-l border-white/15 font-mono text-mono-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {soundscapeMode === 'piano' ? 'Piano' : 'Room'}
                       </button>
@@ -1242,7 +1390,7 @@ export function Showroom({
                           value={Math.round(pianoVolume * 100)}
                           onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
                           aria-label="Soft piano volume"
-                          className="w-16 accent-[#38BDF8] cursor-pointer"
+                          className="w-14 sm:w-16 accent-[#38BDF8] cursor-pointer"
                         />
                         <span className="tabular-nums w-8 text-right">
                           {Math.round(pianoVolume * 100)}%
@@ -1253,7 +1401,7 @@ export function Showroom({
                     <button
                       type="button"
                       onClick={() => setShowHotspots((prev) => !prev)}
-                      className={`px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
                         showHotspots
                           ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
                           : 'border-white/20 text-white/75 hover:text-white'
@@ -1265,7 +1413,7 @@ export function Showroom({
                     <button
                       type="button"
                       onClick={handleResetCamera}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border border-white/20 text-white/90 hover:border-accent-blue font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm border border-white/20 text-white/90 hover:border-accent-blue font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                         restart_alt
@@ -1278,7 +1426,7 @@ export function Showroom({
                       onClick={handleToggleVrMode}
                       aria-pressed={vrMode}
                       aria-label="Enter stereoscopic mobile VR mode"
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
                         vrMode
                           ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
                           : 'border-white/20 text-white/90 hover:border-accent-blue'
@@ -1294,7 +1442,7 @@ export function Showroom({
                       type="button"
                       onClick={handleToggleFullscreen}
                       aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm bg-white text-[#140F0C] hover:bg-light-surface-container-low font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm bg-white text-[#140F0C] hover:bg-light-surface-container-low font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                         {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
@@ -1316,7 +1464,7 @@ export function Showroom({
                         key={item.id}
                         type="button"
                         onClick={() => handleSelectProduct(item.id)}
-                        className={`px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
                           active
                             ? 'bg-accent-blue text-[#140F0C] font-semibold'
                             : 'bg-white/10 text-white/85 hover:bg-white/18'

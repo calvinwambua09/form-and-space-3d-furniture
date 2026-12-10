@@ -2,8 +2,12 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { createBoucleTexture, createWalnutTexture } from '../../three/proceduralTextures';
-import type { PlacedFurnitureItem } from '../../data/showroomCatalog';
+import {
+  PLACEABLE_FURNITURE_CATALOG,
+  type PlacedFurnitureItem,
+} from '../../data/showroomCatalog';
 import { useFurnitureMotion } from './useFurnitureMotion';
+import { WallArtifactMesh } from './WallArtifactMesh';
 
 interface PlaceableFurnitureMeshProps {
   item: PlacedFurnitureItem;
@@ -20,8 +24,15 @@ export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
   onSelect,
   onHoverChange,
 }: PlaceableFurnitureMeshProps) {
+  const spec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === item.catalogKey);
+  const isWall = spec?.placement === 'wall';
+
   const innerRef = useRef<THREE.Group | null>(null);
-  useFurnitureMotion(innerRef, item.finishId, { delay: 0.02, initialRotY: 0.08, baseY: 0 });
+  useFurnitureMotion(innerRef, item.finishId, {
+    delay: 0.02,
+    initialRotY: isWall ? 0 : 0.08,
+    baseY: 0,
+  });
 
   const { gl } = useThree();
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
@@ -94,9 +105,40 @@ export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
     },
   };
 
+  // Wall-mounted coordinates: flush against Back Wall (z = -2.742) or Left Wall (x = -3.542 / -3.48 over slats)
+  let posX = item.x;
+  let posY = 0;
+  let posZ = item.z;
+  let rotY = item.rotY;
+
+  if (isWall) {
+    posY = item.y ?? 2.02;
+    if (item.wallSide === 'left') {
+      const overSlats = item.z >= -2.02 && item.z <= 0.62;
+      posX = overSlats ? -3.475 : -3.542;
+      posZ = item.z;
+      rotY = Math.PI / 2;
+    } else {
+      posX = item.x;
+      posZ = -2.742;
+      rotY = 0;
+    }
+  }
+
   return (
-    <group position={[item.x, 0, item.z]} rotation={[0, item.rotY, 0]} {...handlers}>
+    <group position={[posX, posY, posZ]} rotation={[0, rotY, 0]} {...handlers}>
       <group ref={innerRef}>
+        {isWall && (
+          <WallArtifactMesh
+            item={item}
+            walnutTex={walnutTex}
+            boucleTex={boucleTex}
+            maxAnisotropy={maxAnisotropy}
+            emissive={emissive}
+            emissiveIntensity={emissiveIntensity}
+          />
+        )}
+
         {item.catalogKey === 'lounge-chair' && (
           <group name="PlaceableLoungeChair">
             {/* Four Turned Walnut Legs */}

@@ -70,7 +70,7 @@ export const DEFAULT_ROOM_CUSTOMIZATION: RoomCustomization = {
   ceilingColor: '#F5F0E7',
   baseboardColor: '#D8CFC0',
   frameColor: '#231E1B',
-  coveColor: '#38BDF8',
+  coveColor: '#FFE3B8',
   rugColor: '#FFFFFF',
 };
 
@@ -153,23 +153,87 @@ export const ARCHITECTURAL_CALLOUTS: ArchitecturalCalloutConfig[] = [
   },
 ];
 
+export type WallArtStyleId =
+  | 'bas-relief'
+  | 'terracotta-sun'
+  | 'nordic-grid'
+  | 'kintsugi-nocturne'
+  | 'botanical-study'
+  | 'travertine-arch';
+
+export interface WallArtEditionSpec {
+  id: WallArtStyleId;
+  title: string;
+  medium: string;
+  palette: [string, string, string];
+}
+
+export const WALL_ART_EDITIONS: WallArtEditionSpec[] = [
+  {
+    id: 'bas-relief',
+    title: 'Arch Bas-Relief 04',
+    medium: 'Mineral Plaster & Ink',
+    palette: ['#EFE7DA', '#A39079', '#302822'],
+  },
+  {
+    id: 'terracotta-sun',
+    title: 'Sienna Sun Horizon',
+    medium: 'Pigmented Clay & Ochre',
+    palette: ['#F2E9DC', '#C26D4D', '#D9B17E'],
+  },
+  {
+    id: 'nordic-grid',
+    title: 'Nordic Mineral Grid',
+    medium: 'Gesso & Slate Pigment',
+    palette: ['#EAEAE4', '#4B6375', '#8DA3B2'],
+  },
+  {
+    id: 'kintsugi-nocturne',
+    title: 'Kintsugi Nocturne',
+    medium: 'Smoked Charcoal & Gold Leaf',
+    palette: ['#25201D', '#C9A462', '#6B5A49'],
+  },
+  {
+    id: 'botanical-study',
+    title: 'Olive Herbarium II',
+    medium: 'Archival Linen Lithograph',
+    palette: ['#F4EFE6', '#5F7354', '#A9B59E'],
+  },
+  {
+    id: 'travertine-arch',
+    title: 'Travertine Monolith',
+    medium: 'Layered Chalk & Umber',
+    palette: ['#E9E0D1', '#7A5B43', '#C9BBA6'],
+  },
+];
+
+export type WallMountSide = 'back' | 'left';
+
 export type PlaceableFurnitureKey =
   | 'lounge-chair'
   | 'side-table'
   | 'floor-lamp'
   | 'credenza'
-  | 'ottoman';
+  | 'ottoman'
+  | 'wall-triptych'
+  | 'brass-sunburst'
+  | 'ceramic-wall-plates'
+  | 'woven-tapestry'
+  | 'arched-mirror'
+  | 'monolith-canvas';
 
 export interface PlaceableFurnitureSpec {
   key: PlaceableFurnitureKey;
   name: string;
   category: string;
+  placement: 'floor' | 'wall';
   dimensions: string;
   price: number;
   description: string;
   defaultFinish: FinishId;
   availableFinishes: FinishId[];
   hotspotHeight: number;
+  defaultArtStyle?: WallArtStyleId;
 }
 
 export interface PlacedFurnitureItem {
@@ -177,9 +241,12 @@ export interface PlacedFurnitureItem {
   catalogKey: PlaceableFurnitureKey;
   room: RoomId;
   x: number;
+  y?: number;
   z: number;
   rotY: number;
+  wallSide?: WallMountSide;
   finishId: FinishId;
+  artStyleId?: WallArtStyleId;
 }
 
 export const PLACEABLE_FURNITURE_CATALOG: PlaceableFurnitureSpec[] = [
@@ -187,6 +254,7 @@ export const PLACEABLE_FURNITURE_CATALOG: PlaceableFurnitureSpec[] = [
     key: 'lounge-chair',
     name: 'Sora Bouclé Armchair',
     category: 'Accent Seating',
+    placement: 'floor',
     dimensions: '84 × 80 × 74 cm',
     price: 2450,
     description: 'Wrap-around sculptural barrel armchair on turned walnut legs.',
@@ -198,6 +266,7 @@ export const PLACEABLE_FURNITURE_CATALOG: PlaceableFurnitureSpec[] = [
     key: 'side-table',
     name: 'Colonna Drum Side Table',
     category: 'Tables & Plinths',
+    placement: 'floor',
     dimensions: '46 × 46 × 50 cm',
     price: 980,
     description: 'Cylindrical solid walnut occasional table with brushed brass collar.',
@@ -209,6 +278,7 @@ export const PLACEABLE_FURNITURE_CATALOG: PlaceableFurnitureSpec[] = [
     key: 'floor-lamp',
     name: 'Lumina Arc Floor Lamp',
     category: 'Architectural Lighting',
+    placement: 'floor',
     dimensions: '44 × 44 × 178 cm',
     price: 1620,
     description: 'Slender brushed-brass column lamp with a warm glowing opal diffuser.',
@@ -220,6 +290,7 @@ export const PLACEABLE_FURNITURE_CATALOG: PlaceableFurnitureSpec[] = [
     key: 'credenza',
     name: 'Brera Slatted Credenza',
     category: 'Architectural Storage',
+    placement: 'floor',
     dimensions: '180 × 46 × 68 cm',
     price: 4200,
     description: 'Low fluted walnut console cabinet elevated on minimalist timber legs.',
@@ -231,12 +302,87 @@ export const PLACEABLE_FURNITURE_CATALOG: PlaceableFurnitureSpec[] = [
     key: 'ottoman',
     name: 'Lune Sculptural Ottoman',
     category: 'Accent Seating',
+    placement: 'floor',
     dimensions: '76 × 76 × 40 cm',
     price: 1350,
     description: 'Rounded upholstered bouclé pouf anchored by a recessed walnut ring.',
     defaultFinish: 'warm-oat',
     availableFinishes: ['cream-boucle', 'warm-oat', 'charcoal-linen'],
     hotspotHeight: 0.45,
+  },
+  {
+    key: 'wall-triptych',
+    name: 'Caldera Bas-Relief Triptych',
+    category: 'Wall Artifacts & Art',
+    placement: 'wall',
+    dimensions: '165 × 82 × 5 cm',
+    price: 2650,
+    description: 'Three-panel sculptural mineral plaster relief mounted in shadow-gap timber frames.',
+    defaultFinish: 'smoked-walnut',
+    availableFinishes: ['smoked-walnut', 'natural-walnut', 'charcoal-linen'],
+    hotspotHeight: 2.0,
+    defaultArtStyle: 'travertine-arch',
+  },
+  {
+    key: 'brass-sunburst',
+    name: 'Solis Brass Wall Sculpture',
+    category: 'Wall Artifacts & Art',
+    placement: 'wall',
+    dimensions: '96 × 96 × 7 cm',
+    price: 1980,
+    description: 'Architectural brushed-brass concentric rings radiating from a honed travertine core.',
+    defaultFinish: 'smoked-walnut',
+    availableFinishes: ['smoked-walnut', 'natural-walnut', 'cream-boucle'],
+    hotspotHeight: 2.0,
+  },
+  {
+    key: 'ceramic-wall-plates',
+    name: 'Tivoli Ceramic Wall Plates',
+    category: 'Wall Artifacts & Art',
+    placement: 'wall',
+    dimensions: '118 × 72 × 6 cm',
+    price: 1120,
+    description: 'Asymmetric gallery trio of hand-lathed stoneware discs in mineral glazes.',
+    defaultFinish: 'warm-oat',
+    availableFinishes: ['cream-boucle', 'warm-oat', 'charcoal-linen'],
+    hotspotHeight: 1.95,
+  },
+  {
+    key: 'woven-tapestry',
+    name: 'Loom & Walnut Tapestry',
+    category: 'Wall Artifacts & Art',
+    placement: 'wall',
+    dimensions: '94 × 132 × 6 cm',
+    price: 1740,
+    description: 'Hand-loomed French wool-bouclé architectural tapestry suspended from a walnut dowel.',
+    defaultFinish: 'cream-boucle',
+    availableFinishes: ['cream-boucle', 'warm-oat', 'charcoal-linen'],
+    hotspotHeight: 2.05,
+  },
+  {
+    key: 'arched-mirror',
+    name: 'Arco Brass & Smoked Mirror',
+    category: 'Wall Artifacts & Art',
+    placement: 'wall',
+    dimensions: '82 × 148 × 9 cm',
+    price: 2290,
+    description: 'Tall arched gallery mirror with smoked architectural glass and a travertine micro-ledge.',
+    defaultFinish: 'smoked-walnut',
+    availableFinishes: ['smoked-walnut', 'natural-walnut', 'charcoal-linen'],
+    hotspotHeight: 1.95,
+  },
+  {
+    key: 'monolith-canvas',
+    name: 'Horizon Boxed Linen Canvas',
+    category: 'Wall Artifacts & Art',
+    placement: 'wall',
+    dimensions: '116 × 138 × 6 cm',
+    price: 2150,
+    description: 'Museum-stretched raw linen canvas framed in a deep recessed timber floater frame.',
+    defaultFinish: 'natural-walnut',
+    availableFinishes: ['smoked-walnut', 'natural-walnut', 'charcoal-linen'],
+    hotspotHeight: 2.05,
+    defaultArtStyle: 'terracotta-sun',
   },
 ];
 
@@ -288,9 +434,10 @@ export const FRAME_SWATCHES: Array<{ name: string; hex: string }> = [
 ];
 
 export const COVE_SWATCHES: Array<{ name: string; hex: string }> = [
-  { name: 'Electric Sky', hex: '#38BDF8' },
+  { name: 'Warm Architectural', hex: '#FFE3B8' },
   { name: 'Warm Candle', hex: '#FBBF77' },
   { name: 'Daylight White', hex: '#F5F7FA' },
+  { name: 'Electric Sky', hex: '#38BDF8' },
   { name: 'Soft Emerald', hex: '#34D399' },
 ];
 
@@ -368,21 +515,21 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetConfig> = 
     description: 'Soft, warm natural daylight',
     icon: 'wb_sunny',
     swatchHex: '#FFF1D6',
-    sunPosition: [7.0, 6.1, 3.8],
-    sunColor: '#FFF4E0',
-    sunIntensity: 1.9,
-    ambientColor: '#FFF8EE',
-    ambientIntensity: 0.3,
-    hemiSky: '#E6F0FA',
-    hemiGround: '#B8A68E',
-    hemiIntensity: 0.72,
-    interiorColor: '#FFEBD2',
-    interiorIntensity: 3.4,
-    coveColor: '#7BD0FF',
-    coveIntensity: 1.25,
-    backgroundHex: '#EFE9DF',
-    environmentIntensity: 0.92,
-    exposure: 1.06,
+    sunPosition: [7.8, 3.35, 1.9],
+    sunColor: '#FFF2DC',
+    sunIntensity: 2.55,
+    ambientColor: '#FFF7EC',
+    ambientIntensity: 0.22,
+    hemiSky: '#DCEAF8',
+    hemiGround: '#B59E82',
+    hemiIntensity: 0.78,
+    interiorColor: '#FFE8CC',
+    interiorIntensity: 2.6,
+    coveColor: '#FFE2B5',
+    coveIntensity: 0.95,
+    backgroundHex: '#EAE3D6',
+    environmentIntensity: 0.86,
+    exposure: 1.04,
   },
   golden: {
     id: 'golden',
@@ -390,7 +537,7 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetConfig> = 
     description: 'Dramatic, high-contrast warmth',
     icon: 'wb_twilight',
     swatchHex: '#F59E42',
-    sunPosition: [9.4, 2.15, 2.3],
+    sunPosition: [9.4, 2.35, 1.85],
     sunColor: '#FFB062',
     sunIntensity: 3.35,
     ambientColor: '#FFE1BF',
@@ -399,9 +546,9 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetConfig> = 
     hemiGround: '#594636',
     hemiIntensity: 0.36,
     interiorColor: '#FFC47D',
-    interiorIntensity: 4.8,
-    coveColor: '#60BDF0',
-    coveIntensity: 0.9,
+    interiorIntensity: 4.5,
+    coveColor: '#FBBF77',
+    coveIntensity: 0.95,
     backgroundHex: '#DEC9AF',
     environmentIntensity: 0.56,
     exposure: 1.0,

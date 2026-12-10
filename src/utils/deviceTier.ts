@@ -18,10 +18,10 @@ export function getDevicePerformanceTier(): DevicePerformanceTier {
       isMobile: false,
       isLowTier: false,
       prefersReducedMotion: false,
-      maxDpr: [1, 1.75],
-      shadowMapSize: 2048,
+      maxDpr: [1, 1.65],
+      shadowMapSize: 1024,
       maxAnisotropyCap: 8,
-      textureSize: 512,
+      textureSize: 256,
     };
   }
 
@@ -45,10 +45,10 @@ export function getDevicePerformanceTier(): DevicePerformanceTier {
     isMobile,
     isLowTier,
     prefersReducedMotion,
-    maxDpr: isLowTier ? [1, 1.35] : [1, 1.75],
-    shadowMapSize: isLowTier ? 1024 : 2048,
+    maxDpr: isLowTier ? [1, 1.25] : [1, 1.65],
+    shadowMapSize: isLowTier ? 1024 : 1536,
     maxAnisotropyCap: isLowTier ? 4 : 8,
-    textureSize: isLowTier ? 256 : 512,
+    textureSize: isLowTier ? 192 : 256,
   };
 
   return cachedTier;

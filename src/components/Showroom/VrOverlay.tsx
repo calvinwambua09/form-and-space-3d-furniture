@@ -56,11 +56,11 @@ export function VrOverlay({
       />
 
       {/* Compact Top-Center VR Control Strip */}
-      <div className="pointer-events-auto absolute top-3 left-1/2 -translate-x-1/2 max-w-[96vw] flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-md bg-[#140F0C]/92 border border-white/20 text-white shadow-lg">
+      <div className="pointer-events-auto absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 w-fit max-w-[calc(100vw-1rem)] max-h-[42dvh] overflow-y-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-md bg-[#140F0C]/92 border border-white/20 text-white shadow-lg">
         <button
           type="button"
           onClick={onExitVr}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm bg-white text-[#140F0C] hover:bg-light-surface-container-low font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 sm:px-3 py-1 rounded-sm bg-white text-[#140F0C] hover:bg-light-surface-container-low font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer"
         >
           <span className="material-symbols-outlined text-body-md" aria-hidden="true">
             close
@@ -68,7 +68,7 @@ export function VrOverlay({
           <span>Exit VR</span>
         </button>
 
-        <div className="flex items-center gap-1 border-l border-white/15 pl-2">
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:border-l sm:border-white/15 sm:pl-2">
           {ROOM_ORDER.map((rid) => {
             const active = activeRoom === rid;
             return (
@@ -77,7 +77,7 @@ export function VrOverlay({
                 type="button"
                 onClick={() => onSelectRoom(rid)}
                 aria-pressed={active}
-                className={`px-2 py-1 rounded-sm font-label text-label-sm uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[36px] sm:min-h-0 px-2 py-1 rounded-sm font-label text-label-sm uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'bg-accent-blue text-[#140F0C] font-semibold'
                     : 'bg-white/10 text-white/80 hover:bg-white/20'
@@ -93,7 +93,7 @@ export function VrOverlay({
           type="button"
           onClick={onToggleGyro}
           aria-pressed={gyroEnabled}
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border font-label text-label-sm uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-sm border font-label text-label-sm uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer ${
             gyroEnabled
               ? 'border-accent-blue text-accent-blue bg-accent-blue/15'
               : 'border-white/20 text-white/80 hover:text-white'
@@ -105,7 +105,7 @@ export function VrOverlay({
           <span>{gyroEnabled ? 'Gyro On' : 'Gyro Look'}</span>
         </button>
 
-        <label className="inline-flex items-center gap-1.5 border-l border-white/15 pl-2 font-mono text-mono-sm text-white/80 whitespace-nowrap">
+        <label className="inline-flex items-center gap-1.5 sm:border-l sm:border-white/15 sm:pl-2 font-mono text-mono-sm text-white/80 whitespace-nowrap">
           <span>IPD</span>
           <input
             type="range"
@@ -115,18 +115,18 @@ export function VrOverlay({
             value={vrIpdMm}
             onChange={(e) => onChangeIpdMm(Number(e.target.value))}
             aria-label="VR interpupillary distance in millimeters"
-            className="w-16 accent-[#38BDF8] cursor-pointer"
+            className="w-14 sm:w-16 accent-[#38BDF8] cursor-pointer"
           />
           <span className="tabular-nums w-8 text-right">{vrIpdMm}mm</span>
         </label>
 
-        <div className="inline-flex items-center gap-2 border-l border-white/15 pl-2">
+        <div className="inline-flex items-center gap-2 sm:border-l sm:border-white/15 sm:pl-2">
           <button
             type="button"
             onClick={onToggleMute}
             aria-pressed={!isMuted}
             aria-label={isMuted ? 'Unmute showroom sound' : 'Mute showroom sound'}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm border font-label text-label-sm uppercase tracking-wider transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 px-2 py-1 rounded-sm border font-label text-label-sm uppercase tracking-wider transition-colors cursor-pointer ${
               !isMuted
                 ? 'border-accent-blue text-accent-blue bg-accent-blue/15'
                 : 'border-white/20 text-white/75'
@@ -147,7 +147,7 @@ export function VrOverlay({
               value={Math.round(pianoVolume * 100)}
               onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
               aria-label="Soft piano volume"
-              className="w-16 accent-[#38BDF8] cursor-pointer"
+              className="w-14 sm:w-16 accent-[#38BDF8] cursor-pointer"
             />
           </label>
         </div>

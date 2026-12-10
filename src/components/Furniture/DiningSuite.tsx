@@ -7,13 +7,14 @@ import {
   createWallArtTexture,
   createWalnutTexture,
 } from '../../three/proceduralTextures';
-import type { FinishId, ProductId } from '../../data/showroomCatalog';
+import type { FinishId, ProductId, WallArtStyleId } from '../../data/showroomCatalog';
 import { useFurnitureMotion } from './useFurnitureMotion';
 
 interface DiningSuiteProps {
   selectedId: ProductId | null;
   hoveredId: ProductId | null;
   finishes: Record<ProductId, FinishId>;
+  wallArtStyle?: WallArtStyleId;
   rugColor?: string;
   onSelect: (id: ProductId) => void;
   onHoverChange: (id: ProductId | null) => void;
@@ -39,6 +40,7 @@ export const DiningSuite = memo(function DiningSuite({
   selectedId,
   hoveredId,
   finishes,
+  wallArtStyle = 'bas-relief',
   rugColor = '#FFFFFF',
   onSelect,
   onHoverChange,
@@ -82,7 +84,10 @@ export const DiningSuite = memo(function DiningSuite({
   );
 
   const rugTex = useMemo(() => createRugTexture(maxAnisotropy), [maxAnisotropy]);
-  const artTex = useMemo(() => createWallArtTexture(maxAnisotropy), [maxAnisotropy]);
+  const artTex = useMemo(
+    () => createWallArtTexture(maxAnisotropy, wallArtStyle),
+    [maxAnisotropy, wallArtStyle]
+  );
 
   const { tabletopGeo, chairSeatGeo, chairBackGeo } = useMemo(() => {
     const tGeo = new THREE.ExtrudeGeometry(createRoundedRect(1.18, 0.52, 0.24), {
@@ -303,12 +308,16 @@ export const DiningSuite = memo(function DiningSuite({
       {/* Architectural Wall Art */}
       <group position={[-0.2, 2.05, -2.74]}>
         <mesh castShadow receiveShadow>
-          <boxGeometry args={[1.56, 1.14, 0.045]} />
-          <meshStandardMaterial map={walnutTex} roughness={0.4} />
+          <boxGeometry args={[1.56, 1.14, 0.05]} />
+          <meshStandardMaterial map={walnutTex} roughness={0.42} />
         </mesh>
-        <mesh position={[0, 0, 0.024]} receiveShadow>
-          <planeGeometry args={[1.44, 1.02]} />
-          <meshStandardMaterial map={artTex} roughness={0.86} />
+        <mesh position={[0, 0, 0.021]} receiveShadow>
+          <boxGeometry args={[1.48, 1.06, 0.01]} />
+          <meshStandardMaterial color="#EDE6DA" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0, 0.027]} receiveShadow>
+          <planeGeometry args={[1.32, 0.92]} />
+          <meshStandardMaterial map={artTex} roughness={0.88} />
         </mesh>
       </group>
     </group>

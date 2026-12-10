@@ -4,10 +4,19 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
   const rootDir = import.meta.dirname;
+  if (command === 'build') {
+    process.env.NODE_ENV = 'production';
+  }
 
   return {
+    define:
+      command === 'build'
+        ? {
+            'process.env.NODE_ENV': JSON.stringify('production'),
+          }
+        : undefined,
     plugins: [
       react(),
       tailwindcss(),

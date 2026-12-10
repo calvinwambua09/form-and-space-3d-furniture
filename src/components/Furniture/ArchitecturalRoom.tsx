@@ -5,6 +5,8 @@ import gsap from 'gsap';
 import {
   createAlabasterTexture,
   createBasaltTexture,
+  createBumpTexture,
+  createLinenTexture,
   createOakParquetTexture,
   createPlasterTexture,
   createTravertineTexture,
@@ -30,6 +32,37 @@ interface ArchitecturalRoomProps {
 
 const _tmpColor = new THREE.Color();
 
+function createPleatedCurtainGeometry(spanZ: number, heightY: number, folds: number): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  const steps = folds * 6;
+  const amp = 0.042;
+  const thickness = 0.008;
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const z = -spanZ / 2 + t * spanZ;
+    const x = Math.sin(t * folds * Math.PI * 2) * amp;
+    if (i === 0) shape.moveTo(x, z);
+    else shape.lineTo(x, z);
+  }
+  for (let i = steps; i >= 0; i--) {
+    const t = i / steps;
+    const z = -spanZ / 2 + t * spanZ;
+    const x = Math.sin(t * folds * Math.PI * 2) * amp + thickness;
+    shape.lineTo(x, z);
+  }
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: heightY,
+    bevelEnabled: false,
+    curveSegments: 2,
+    steps: 1,
+  });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
 export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   isSoftwareGl,
   lightingPreset,
@@ -43,12 +76,22 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
   const plasterTexture = useMemo(() => createPlasterTexture(maxAnisotropy, 3), [maxAnisotropy]);
+  const plasterBump = useMemo(() => createBumpTexture('plaster', maxAnisotropy, 4), [maxAnisotropy]);
+  const woodBump = useMemo(() => createBumpTexture('wood', maxAnisotropy, 3), [maxAnisotropy]);
+  const linenTexture = useMemo(
+    () => createLinenTexture('#F3EEE4', maxAnisotropy, 3),
+    [maxAnisotropy]
+  );
   const walnutTexture = useMemo(
     () => createWalnutTexture(maxAnisotropy, '#9D7B5F', 'rgba(34, 21, 13, '),
     [maxAnisotropy]
   );
+  const cedarTexture = useMemo(
+    () => createWalnutTexture(maxAnisotropy, '#9E7958', 'rgba(54, 34, 18, '),
+    [maxAnisotropy]
+  );
 
-  // Lazy-create only the currently selected floor texture instead of drawing all 4 on startup
+  // Lazy-create only the currently selected floor texture & matching bump
   const activeFloorMap = useMemo(() => {
     switch (roomConfig.floorMaterial) {
       case 'oak-parquet':
@@ -62,21 +105,139 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
     }
   }, [roomConfig.floorMaterial, maxAnisotropy]);
 
-  // Shared geometries & reusable materials for repeated slats, mullions, and glass panes
+  const activeFloorBump = useMemo(() => {
+    switch (roomConfig.floorMaterial) {
+      case 'oak-parquet':
+        return createBumpTexture('wood', maxAnisotropy, 5);
+      case 'alabaster':
+        return createBumpTexture('plaster', maxAnisotropy, 4);
+      default:
+        return createBumpTexture('stone', maxAnisotropy, 6);
+    }
+  }, [roomConfig.floorMaterial, maxAnisotropy]);
+
+  // Shared geometries for slats, mullions, glazing, sheer drapes, terrace decking & outdoor botanicals
   const sharedGeo = useMemo(
     () => ({
       slat: new THREE.BoxGeometry(0.032, 3.32, 0.085),
       mullion: new THREE.BoxGeometry(0.09, 3.7, 0.07),
       glass: new THREE.BoxGeometry(0.018, 3.62, 1.58),
+      curtainNear: createPleatedCurtainGeometry(0.86, 3.64, 5),
+      curtainFar: createPleatedCurtainGeometry(0.76, 3.64, 4),
+      terracePlank: new THREE.BoxGeometry(0.19, 0.032, 6.8),
+      pergolaRafter: new THREE.BoxGeometry(2.75, 0.14, 0.065),
+      canLightTrim: new THREE.CylinderGeometry(0.068, 0.068, 0.016, 20),
+      canLightBulb: new THREE.CircleGeometry(0.048, 20),
+      leafCluster: new THREE.IcosahedronGeometry(0.28, 1),
     }),
     []
   );
 
+  // Instanced courtyard foliage clusters & batched architectural repetitions (cuts ~42 draw calls to 5)
+  const gardenLeavesRef = useRef<THREE.InstancedMesh | null>(null);
+  const terracePlanksRef = useRef<THREE.InstancedMesh | null>(null);
+  const pergolaRaftersRef = useRef<THREE.InstancedMesh | null>(null);
+  const slatsRef = useRef<THREE.InstancedMesh | null>(null);
+  const mullionsRef = useRef<THREE.InstancedMesh | null>(null);
+  const gardenFoliageData = useMemo(() => {
+    const clusters: Array<{ pos: [number, number, number]; scale: [number, number, number]; rot: number; tint: string }> = [
+      // Tall Mediterranean Olive / Cypress 1 (x = 7.7, z = -1.75)
+      { pos: [7.65, 2.35, -1.75], scale: [1.5, 1.1, 1.4], rot: 0.2, tint: '#4F6345' },
+      { pos: [7.35, 2.05, -1.42], scale: [1.2, 0.9, 1.2], rot: 0.7, tint: '#5F7353' },
+      { pos: [7.92, 2.58, -1.98], scale: [1.3, 1.0, 1.3], rot: 1.2, tint: '#6B805F' },
+      { pos: [7.55, 2.85, -1.65], scale: [1.2, 0.95, 1.1], rot: 0.4, tint: '#5B6F4F' },
+      // Olive / Courtyard Tree 2 (x = 7.85, z = 0.65)
+      { pos: [7.85, 2.25, 0.65], scale: [1.55, 1.15, 1.5], rot: 0.5, tint: '#546849' },
+      { pos: [7.52, 1.95, 0.96], scale: [1.25, 0.95, 1.25], rot: 1.1, tint: '#647958' },
+      { pos: [8.12, 2.52, 0.35], scale: [1.35, 1.05, 1.3], rot: 0.1, tint: '#4A5D41' },
+      { pos: [7.78, 2.75, 0.75], scale: [1.15, 0.9, 1.15], rot: 1.7, tint: '#6E8361' },
+      // Low ornamental rosemary / agave shrubs along limestone planter (z = -2.8..2.4)
+      { pos: [7.75, 0.58, -2.55], scale: [1.1, 0.75, 1.15], rot: 0.3, tint: '#5A6E4E' },
+      { pos: [7.82, 0.62, -1.15], scale: [1.2, 0.85, 1.1], rot: 0.9, tint: '#4E6244' },
+      { pos: [7.78, 0.56, -0.25], scale: [1.1, 0.75, 1.2], rot: 1.4, tint: '#677B5B' },
+      { pos: [7.85, 0.64, 1.65], scale: [1.25, 0.85, 1.2], rot: 0.6, tint: '#566A4B' },
+      { pos: [7.75, 0.58, 2.45], scale: [1.05, 0.72, 1.1], rot: 1.9, tint: '#627656' },
+    ];
+    return clusters;
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+
+    const mesh = gardenLeavesRef.current;
+    if (mesh) {
+      const color = new THREE.Color();
+      gardenFoliageData.forEach((item, idx) => {
+        dummy.position.set(...item.pos);
+        dummy.rotation.set(item.rot * 0.3, item.rot, 0);
+        dummy.scale.set(...item.scale);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(idx, dummy.matrix);
+        mesh.setColorAt(idx, color.set(item.tint));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+
+    const planks = terracePlanksRef.current;
+    if (planks) {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      for (let i = 0; i < 18; i++) {
+        dummy.position.set(3.48 + i * 0.21, -0.004, -0.35);
+        dummy.updateMatrix();
+        planks.setMatrixAt(i, dummy.matrix);
+      }
+      planks.instanceMatrix.needsUpdate = true;
+      planks.computeBoundingSphere();
+    }
+
+    const rafters = pergolaRaftersRef.current;
+    if (rafters) {
+      const rafterZ = [-2.6, -1.65, -0.7, 0.25, 1.2, 2.15];
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      rafterZ.forEach((rz, idx) => {
+        dummy.position.set(4.55, 3.7, rz);
+        dummy.updateMatrix();
+        rafters.setMatrixAt(idx, dummy.matrix);
+      });
+      rafters.instanceMatrix.needsUpdate = true;
+      rafters.computeBoundingSphere();
+    }
+
+    const slats = slatsRef.current;
+    if (slats) {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      for (let i = 0; i < 14; i++) {
+        dummy.position.set(0.012, 0, -1.17 + i * 0.18);
+        dummy.updateMatrix();
+        slats.setMatrixAt(i, dummy.matrix);
+      }
+      slats.instanceMatrix.needsUpdate = true;
+      slats.computeBoundingSphere();
+    }
+
+    const mullions = mullionsRef.current;
+    if (mullions) {
+      const mullionZ = [-2.5, -0.85, 0.85, 2.5];
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      mullionZ.forEach((mz, idx) => {
+        dummy.position.set(0, 1.89, mz);
+        dummy.updateMatrix();
+        mullions.setMatrixAt(idx, dummy.matrix);
+      });
+      mullions.instanceMatrix.needsUpdate = true;
+      mullions.computeBoundingSphere();
+    }
+  }, [gardenFoliageData]);
+
   useEffect(() => {
     return () => {
-      sharedGeo.slat.dispose();
-      sharedGeo.mullion.dispose();
-      sharedGeo.glass.dispose();
+      Object.values(sharedGeo).forEach((g) => g.dispose());
     };
   }, [sharedGeo]);
 
@@ -93,11 +254,13 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
     () =>
       new THREE.MeshStandardMaterial({
         map: walnutTexture,
+        bumpMap: woodBump,
+        bumpScale: 0.008,
         color: '#7D5B42',
-        roughness: 0.44,
-        metalness: 0.04,
+        roughness: 0.48,
+        metalness: 0.03,
       }),
-    [walnutTexture]
+    [walnutTexture, woodBump]
   );
 
   const frameMat = useMemo(
@@ -113,16 +276,30 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   const glassMat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: '#EAF5FC',
-        roughness: 0.06,
-        metalness: 0.08,
-        reflectivity: 0.9,
-        clearcoat: isSoftwareGl ? 0 : 0.55,
+        color: '#EAF4FA',
+        roughness: 0.05,
+        metalness: 0.06,
+        reflectivity: 0.85,
+        clearcoat: isSoftwareGl ? 0 : 0.48,
         transparent: true,
-        opacity: isSoftwareGl ? 0.22 : 0.17,
+        opacity: isSoftwareGl ? 0.16 : 0.12,
         depthWrite: false,
       }),
     [isSoftwareGl]
+  );
+
+  const curtainMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: linenTexture,
+        color: '#F5F0E6',
+        roughness: 0.94,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+      }),
+    [linenTexture]
   );
 
   const initializedPaintRef = useRef(false);
@@ -252,8 +429,16 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
       panellingMat.dispose();
       frameMat.dispose();
       glassMat.dispose();
+      curtainMat.dispose();
     };
-  }, [panellingMat, frameMat, glassMat]);
+  }, [panellingMat, frameMat, glassMat, curtainMat]);
+
+  const ceilingDownlights: Array<[number, number]> = [
+    [-2.05, -1.45],
+    [1.15, -1.45],
+    [-2.05, 1.35],
+    [1.15, 1.35],
+  ];
 
   return (
     <group name="ArchitecturalRoom">
@@ -268,6 +453,8 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={floorMatRef}
           map={activeFloorMap}
+          bumpMap={activeFloorBump}
+          bumpScale={roomConfig.floorMaterial === 'alabaster' ? 0.004 : 0.009}
           roughness={floorRoughness}
           metalness={0.02}
           emissive={floorHi.color}
@@ -275,11 +462,96 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         />
       </mesh>
 
-      {/* Exterior Terrace Ground beyond Glass */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6.2, -0.02, -0.5]} receiveShadow>
-        <planeGeometry args={[6.5, 16]} />
-        <meshStandardMaterial color="#DFD6C7" roughness={0.85} />
-      </mesh>
+      {/* Landscaped Exterior Terrace & Courtyard Garden beyond Glass (x > 3.25) */}
+      <group name="ExteriorCourtyard">
+        {/* Honed limestone sub-base */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[8.6, -0.025, -0.4]} receiveShadow>
+          <planeGeometry args={[11.2, 18]} />
+          <meshStandardMaterial color="#CFC6B7" roughness={0.92} />
+        </mesh>
+
+        {/* Warm slatted cedar outdoor patio decking (single instanced draw call) */}
+        <instancedMesh
+          ref={terracePlanksRef}
+          args={[sharedGeo.terracePlank, undefined, 18]}
+          receiveShadow
+        >
+          <meshStandardMaterial map={cedarTexture} roughness={0.78} metalness={0.02} />
+        </instancedMesh>
+
+        {/* Limestone coping edge separating patio from garden bed */}
+        <mesh position={[7.28, 0.06, -0.35]} receiveShadow>
+          <boxGeometry args={[0.24, 0.14, 7.2]} />
+          <meshStandardMaterial color="#DDD4C6" roughness={0.86} />
+        </mesh>
+
+        {/* Garden mulch & river stone planter bed */}
+        <mesh position={[8.15, 0.04, -0.35]} receiveShadow>
+          <boxGeometry args={[1.5, 0.1, 7.2]} />
+          <meshStandardMaterial color="#3F362D" roughness={0.96} />
+        </mesh>
+
+        {/* Architectural lime-plaster courtyard privacy wall */}
+        <mesh position={[9.15, 1.32, -0.35]} receiveShadow castShadow>
+          <boxGeometry args={[0.32, 2.65, 9.4]} />
+          <meshStandardMaterial
+            map={plasterTexture}
+            bumpMap={plasterBump}
+            bumpScale={0.006}
+            color="#E5DDD0"
+            roughness={0.92}
+          />
+        </mesh>
+        {/* Warm limestone wall cap */}
+        <mesh position={[9.15, 2.67, -0.35]}>
+          <boxGeometry args={[0.38, 0.06, 9.45]} />
+          <meshStandardMaterial color="#D4C9B8" roughness={0.82} />
+        </mesh>
+
+        {/* Exterior cantilevered cedar-soffit patio overhang & architectural rafters */}
+        <mesh position={[4.55, 3.82, -0.35]} castShadow receiveShadow>
+          <boxGeometry args={[2.75, 0.14, 6.2]} />
+          <meshStandardMaterial map={cedarTexture} roughness={0.75} />
+        </mesh>
+        <instancedMesh
+          ref={pergolaRaftersRef}
+          args={[sharedGeo.pergolaRafter, undefined, 6]}
+          castShadow
+        >
+          <meshStandardMaterial color="#3A2D24" roughness={0.68} />
+        </instancedMesh>
+
+        {/* Courtyard Olive / Cypress Tree Trunks */}
+        {[
+          { x: 7.65, z: -1.75, h: 2.15 },
+          { x: 7.85, z: 0.65, h: 2.05 },
+        ].map((tree, idx) => (
+          <group key={idx} position={[tree.x, 0.08, tree.z]}>
+            <mesh position={[0, tree.h * 0.5, 0]} castShadow>
+              <cylinderGeometry args={[0.045, 0.085, tree.h, 10]} />
+              <meshStandardMaterial color="#584839" roughness={0.92} />
+            </mesh>
+            <mesh position={[-0.12, tree.h * 0.78, 0.08]} rotation={[0.2, 0, 0.45]} castShadow>
+              <cylinderGeometry args={[0.024, 0.042, 0.65, 8]} />
+              <meshStandardMaterial color="#584839" roughness={0.92} />
+            </mesh>
+            <mesh position={[0.14, tree.h * 0.82, -0.1]} rotation={[-0.25, 0, -0.4]} castShadow>
+              <cylinderGeometry args={[0.022, 0.038, 0.6, 8]} />
+              <meshStandardMaterial color="#584839" roughness={0.92} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Instanced Exterior Courtyard Foliage */}
+        <instancedMesh
+          ref={gardenLeavesRef}
+          args={[sharedGeo.leafCluster, undefined, gardenFoliageData.length]}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial roughness={0.86} metalness={0.0} />
+        </instancedMesh>
+      </group>
 
       {/* Paintable Back Architectural Wall */}
       <mesh
@@ -292,6 +564,8 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={backWallMatRef}
           map={plasterTexture}
+          bumpMap={plasterBump}
+          bumpScale={0.005}
           roughness={wallRoughness}
           metalness={0.0}
           emissive={backHi.color}
@@ -310,6 +584,8 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={leftWallMatRef}
           map={plasterTexture}
+          bumpMap={plasterBump}
+          bumpScale={0.005}
           roughness={wallRoughness}
           metalness={0.0}
           emissive={leftHi.color}
@@ -324,20 +600,13 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
           <boxGeometry args={[0.014, 3.32, 2.55]} />
           <meshStandardMaterial color="#1F1A17" roughness={0.95} />
         </mesh>
-        {/* 14 Vertical Fluted Walnut Slats (shared geometry & material) */}
-        {Array.from({ length: 14 }).map((_, idx) => {
-          const z = -1.17 + idx * 0.18;
-          return (
-            <mesh
-              key={idx}
-              position={[0.012, 0, z]}
-              geometry={sharedGeo.slat}
-              material={panellingMat}
-              castShadow
-              receiveShadow
-            />
-          );
-        })}
+        {/* 14 Vertical Fluted Walnut Slats (single instanced draw call) */}
+        <instancedMesh
+          ref={slatsRef}
+          args={[sharedGeo.slat, panellingMat, 14]}
+          castShadow
+          receiveShadow
+        />
       </group>
 
       {/* Minimal Baseboard Reveals */}
@@ -360,19 +629,21 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={beamMatRef}
           map={plasterTexture}
-          roughness={0.82}
+          bumpMap={plasterBump}
+          bumpScale={0.004}
+          roughness={0.84}
           emissive={ceilingHi.color}
           emissiveIntensity={ceilingHi.intensity}
         />
       </mesh>
       <mesh position={[-0.1, 3.55, -2.46]} {...makeSurfaceHandlers('cove')}>
-        <boxGeometry args={[5.8, 0.024, 0.032]} />
+        <boxGeometry args={[5.8, 0.022, 0.028]} />
         <meshStandardMaterial
           ref={coveMatRef}
           emissiveIntensity={
-            lightingPreset === 'evening' ? 2.25 : lightingPreset === 'golden' ? 0.9 : 1.3
+            lightingPreset === 'evening' ? 2.1 : lightingPreset === 'golden' ? 0.85 : 0.95
           }
-          roughness={0.2}
+          roughness={0.25}
         />
       </mesh>
 
@@ -386,11 +657,54 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         <meshStandardMaterial
           ref={ceilingMatRef}
           map={plasterTexture}
+          bumpMap={plasterBump}
+          bumpScale={0.004}
           roughness={0.88}
           emissive={ceilingHi.color}
           emissiveIntensity={ceilingHi.intensity}
         />
       </mesh>
+
+      {/* Trimless Recessed Architectural Ceiling Downlights */}
+      {ceilingDownlights.map(([lx, lz], idx) => (
+        <group key={idx} position={[lx, 3.775, lz]}>
+          <mesh geometry={sharedGeo.canLightTrim}>
+            <meshStandardMaterial color="#25211D" roughness={0.45} metalness={0.35} />
+          </mesh>
+          <mesh
+            geometry={sharedGeo.canLightBulb}
+            position={[0, -0.009, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <meshStandardMaterial
+              color="#FFF4DC"
+              emissive="#FFE1B2"
+              emissiveIntensity={lightingPreset === 'evening' ? 1.8 : 0.75}
+              roughness={0.25}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Floor-to-Ceiling Sheer Belgian Linen Drapes & Concealed Track */}
+      <group name="SheerLinenDrapes">
+        <mesh position={[3.04, 3.74, -0.35]}>
+          <boxGeometry args={[0.04, 0.035, 5.1]} />
+          <meshStandardMaterial color="#231E1B" roughness={0.45} metalness={0.5} />
+        </mesh>
+        <mesh
+          geometry={sharedGeo.curtainNear}
+          material={curtainMat}
+          position={[3.02, 0.02, -2.35]}
+          receiveShadow
+        />
+        <mesh
+          geometry={sharedGeo.curtainFar}
+          material={curtainMat}
+          position={[3.02, 0.02, 1.78]}
+          receiveShadow
+        />
+      </group>
 
       {/* Editable Floor-to-Ceiling Window Frames (Right Architectural Facade x = 3.25) */}
       <group position={[3.25, 0, -0.35]} {...makeSurfaceHandlers('frames')}>
@@ -402,16 +716,12 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
           <boxGeometry args={[0.1, 0.08, 5.1]} />
         </mesh>
 
-        {/* Vertical Floor-to-Ceiling Mullions (shared geometry & material) */}
-        {[-2.5, -0.85, 0.85, 2.5].map((mz, idx) => (
-          <mesh
-            key={idx}
-            position={[0, 1.89, mz]}
-            geometry={sharedGeo.mullion}
-            material={frameMat}
-            castShadow
-          />
-        ))}
+        {/* Vertical Floor-to-Ceiling Mullions (single instanced draw call) */}
+        <instancedMesh
+          ref={mullionsRef}
+          args={[sharedGeo.mullion, frameMat, 4]}
+          castShadow
+        />
 
         {/* Large Glass Window Panels (single-pass reflective glazing) */}
         {[-1.675, 0, 1.675].map((pz, idx) => (

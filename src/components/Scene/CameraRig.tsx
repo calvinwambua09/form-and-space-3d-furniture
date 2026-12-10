@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import gsap from 'gsap';
 import { HERO_INTRO_START_CAMERA } from '../../data/showroomCatalog';
 
@@ -25,6 +24,54 @@ interface CameraRigProps {
 
 const _offsetVec = new THREE.Vector3();
 const _spherical = new THREE.Spherical();
+const _goalPosVec = new THREE.Vector3();
+const _goalTargetVec = new THREE.Vector3();
+
+function computeResponsiveFraming(
+  basePos: [number, number, number],
+  baseTarget: [number, number, number],
+  aspect: number
+): {
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  maxDistance: number;
+  rotateSpeed: number;
+} {
+  // Desktop / wide screens (>= 1.25 aspect) retain exact editorial framing
+  if (aspect >= 1.25) {
+    return {
+      position: basePos,
+      target: baseTarget,
+      fov: 44,
+      maxDistance: 7.6,
+      rotateSpeed: 1,
+    };
+  }
+
+  // Smoothly widen vertical FOV and pull back subtly on portrait/tablet ratios so furniture never crops horizontally
+  const fov = Math.min(64, 44 + (1.25 - aspect) * 24);
+  const pullback = aspect < 0.9 ? 1 + Math.min(0.28, (0.9 - aspect) * 0.52) : 1;
+
+  _goalTargetVec.set(baseTarget[0], baseTarget[1], baseTarget[2]);
+  _goalPosVec
+    .set(basePos[0], basePos[1], basePos[2])
+    .sub(_goalTargetVec)
+    .multiplyScalar(pullback)
+    .add(_goalTargetVec);
+
+  return {
+    position: [
+      THREE.MathUtils.clamp(_goalPosVec.x, -3.05, 5.2),
+      THREE.MathUtils.clamp(_goalPosVec.y, 0.6, 3.35),
+      THREE.MathUtils.clamp(_goalPosVec.z, -2.25, 6.0),
+    ],
+    target: baseTarget,
+    fov,
+    maxDistance: aspect < 0.9 ? 8.8 : 7.8,
+    rotateSpeed: aspect < 0.85 ? 0.85 : 1,
+  };
+}
 
 export function CameraRig({
   cameraGoal,
@@ -36,8 +83,8 @@ export function CameraRig({
   vrMode = false,
   gyroEnabled = false,
 }: CameraRigProps) {
-  const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { camera } = useThree();
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const { camera, gl, size } = useThree();
   const activeTweenRef = useRef<gsap.core.Timeline | null>(null);
   const introPlayedRef = useRef(false);
   const userInteractedRef = useRef(false);
@@ -50,6 +97,69 @@ export function CameraRig({
   const baseGyroRef = useRef<{ alpha: number; beta: number; theta: number; phi: number } | null>(
     null
   );
+
+  const aspect = size.width / Math.max(1, size.height);
+  const framing = computeResponsiveFraming(cameraGoal.position, cameraGoal.target, aspect);
+
+  // Native Three.js OrbitControls lifecycle (avoids bundling @react-three/drei + three-stdlib)
+  useEffect(() => {
+    const controls = new OrbitControls(camera, gl.domElement);
+    controls.enablePan = false;
+    controls.dampingFactor = 0.055;
+    controls.zoomSpeed = 0.85;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
+    controls.minDistance = 1.9;
+    controls.minPolarAngle = 0.28;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.minAzimuthAngle = -0.38;
+    controls.maxAzimuthAngle = Math.PI * 0.54;
+
+    const handleStart = () => {
+      userInteractedRef.current = true;
+      activeTweenRef.current?.kill();
+    };
+    controls.addEventListener('start', handleStart);
+    controlsRef.current = controls;
+
+    return () => {
+      controls.removeEventListener('start', handleStart);
+      controls.dispose();
+      controlsRef.current = null;
+    };
+  }, [camera, gl]);
+
+  // Keep OrbitControls responsive & interaction flags synchronized
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    controls.enabled = interactiveEnabled;
+    controls.enableZoom = interactiveEnabled;
+    controls.enableDamping = !isSoftwareGl;
+    controls.rotateSpeed = framing.rotateSpeed;
+    controls.maxDistance = framing.maxDistance;
+  }, [interactiveEnabled, isSoftwareGl, framing.rotateSpeed, framing.maxDistance]);
+
+  // Dynamically adapt PerspectiveCamera FOV & aspect ratio on viewport resize or device rotation
+  useEffect(() => {
+    const persp = camera as THREE.PerspectiveCamera;
+    if (!persp || typeof persp.updateProjectionMatrix !== 'function') return;
+
+    let changed = false;
+    if (Math.abs(persp.aspect - aspect) > 0.001) {
+      persp.aspect = aspect;
+      changed = true;
+    }
+    if (!vrMode && Math.abs(persp.fov - framing.fov) > 0.05) {
+      persp.fov = framing.fov;
+      changed = true;
+    }
+    if (changed) {
+      persp.updateProjectionMatrix();
+    }
+  }, [camera, aspect, framing.fov, vrMode]);
 
   // Track pointer position for subtle cursor-responsive camera sway in Hero view
   useEffect(() => {
@@ -123,9 +233,9 @@ export function CameraRig({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (reducedMotion) {
-      camera.position.set(...cameraGoal.position);
+      camera.position.set(...framing.position);
       if (controls) {
-        controls.target.set(...cameraGoal.target);
+        controls.target.set(...framing.target);
         controls.update();
       }
       return;
@@ -138,15 +248,15 @@ export function CameraRig({
     }
 
     const tl = gsap.timeline({
-      defaults: { duration: 2.1, ease: 'power3.out' },
+      defaults: { duration: 1.8, ease: 'power3.out' },
     });
 
     tl.to(
       camera.position,
       {
-        x: cameraGoal.position[0],
-        y: cameraGoal.position[1],
-        z: cameraGoal.position[2],
+        x: framing.position[0],
+        y: framing.position[1],
+        z: framing.position[2],
       },
       0
     );
@@ -155,9 +265,9 @@ export function CameraRig({
       tl.to(
         controls.target,
         {
-          x: cameraGoal.target[0],
-          y: cameraGoal.target[1],
-          z: cameraGoal.target[2],
+          x: framing.target[0],
+          y: framing.target[1],
+          z: framing.target[2],
           onUpdate: () => controls.update(),
         },
         0
@@ -168,9 +278,9 @@ export function CameraRig({
     return () => {
       tl.kill();
     };
-  }, [camera, cameraGoal]);
+  }, [camera, framing.position, framing.target]);
 
-  // Smooth GSAP camera transition when goal changes (Room transitions, Showroom enter, Product focus)
+  // Smooth GSAP camera transition when goal changes or aspect ratio shifts markedly
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls || cameraGoal.nonce === 0) return;
@@ -183,8 +293,8 @@ export function CameraRig({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReducedMotion) {
-      camera.position.set(...cameraGoal.position);
-      controls.target.set(...cameraGoal.target);
+      camera.position.set(...framing.position);
+      controls.target.set(...framing.target);
       controls.update();
       return;
     }
@@ -196,17 +306,17 @@ export function CameraRig({
     tl.to(
       camera.position,
       {
-        x: cameraGoal.position[0],
-        y: cameraGoal.position[1],
-        z: cameraGoal.position[2],
+        x: framing.position[0],
+        y: framing.position[1],
+        z: framing.position[2],
       },
       0
     ).to(
       controls.target,
       {
-        x: cameraGoal.target[0],
-        y: cameraGoal.target[1],
-        z: cameraGoal.target[2],
+        x: framing.target[0],
+        y: framing.target[1],
+        z: framing.target[2],
         onUpdate: () => controls.update(),
       },
       0
@@ -217,7 +327,16 @@ export function CameraRig({
     return () => {
       tl.kill();
     };
-  }, [camera, cameraGoal]);
+  }, [
+    camera,
+    cameraGoal.nonce,
+    framing.position[0],
+    framing.position[1],
+    framing.position[2],
+    framing.target[0],
+    framing.target[1],
+    framing.target[2],
+  ]);
 
   // Synchronize Scroll Storytelling progress + subtle cursor sway + wall collision clamping
   useFrame((_, delta) => {
@@ -232,13 +351,13 @@ export function CameraRig({
       const swayY = cursorSwayEnabled ? -pointerNormRef.current.y * 0.08 : 0;
 
       // Scrub along a graceful architectural arc as user scrolls through chapters
-      const desiredX = THREE.MathUtils.lerp(cameraGoal.position[0], 1.25, p) + swayX;
-      const desiredY = THREE.MathUtils.lerp(cameraGoal.position[1], 1.62, p) + swayY;
-      const desiredZ = THREE.MathUtils.lerp(cameraGoal.position[2], 3.1, p);
+      const desiredX = THREE.MathUtils.lerp(framing.position[0], 1.25, p) + swayX;
+      const desiredY = THREE.MathUtils.lerp(framing.position[1], 1.62, p) + swayY;
+      const desiredZ = THREE.MathUtils.lerp(framing.position[2], 3.1, p);
 
-      const desiredTargetX = THREE.MathUtils.lerp(cameraGoal.target[0], 0.35, p);
-      const desiredTargetY = THREE.MathUtils.lerp(cameraGoal.target[1], 0.72, p);
-      const desiredTargetZ = THREE.MathUtils.lerp(cameraGoal.target[2], -0.8, p);
+      const desiredTargetX = THREE.MathUtils.lerp(framing.target[0], 0.35, p);
+      const desiredTargetY = THREE.MathUtils.lerp(framing.target[1], 0.72, p);
+      const desiredTargetZ = THREE.MathUtils.lerp(framing.target[2], -0.8, p);
 
       camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredX, 5.5, delta);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredY, 5.5, delta);
@@ -247,7 +366,6 @@ export function CameraRig({
       controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTargetX, 5.5, delta);
       controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 5.5, delta);
       controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTargetZ, 5.5, delta);
-      controls.update();
     }
 
     // Mobile VR gyroscope tracking relative to current orbit sphere
@@ -268,8 +386,9 @@ export function CameraRig({
       _spherical.phi = THREE.MathUtils.damp(_spherical.phi, targetPhi, 8, delta);
       _offsetVec.setFromSpherical(_spherical);
       camera.position.copy(controls.target).add(_offsetVec);
-      controls.update();
     }
+
+    controls.update();
 
     // Clamp camera inside room bounds so user never enters behind the walls or below the floor
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, -3.15, 5.4);
@@ -281,24 +400,5 @@ export function CameraRig({
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -2.6, 2.2);
   });
 
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enabled={interactiveEnabled}
-      enableDamping={!isSoftwareGl}
-      dampingFactor={0.055}
-      enablePan={false}
-      minDistance={1.9}
-      maxDistance={7.6}
-      minPolarAngle={0.28}
-      maxPolarAngle={Math.PI / 2 - 0.05}
-      minAzimuthAngle={-0.38}
-      maxAzimuthAngle={Math.PI * 0.54}
-      onStart={() => {
-        userInteractedRef.current = true;
-        activeTweenRef.current?.kill();
-      }}
-    />
-  );
+  return null;
 }

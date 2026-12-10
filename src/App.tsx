@@ -109,7 +109,7 @@ const CollectionCard = memo(function CollectionCard({
     <article
       ref={cardRef}
       data-collection-card
-      className="relative overflow-hidden flex flex-col justify-between rounded-md bg-light-surface-container-low border border-light-outline-variant/60 p-6 gap-5 hover:border-light-primary transition-colors"
+      className="relative min-w-0 overflow-hidden flex flex-col justify-between rounded-md bg-light-surface-container-low border border-light-outline-variant/60 p-5 sm:p-6 gap-4 sm:gap-5 hover:border-light-primary transition-colors"
     >
       {/* Subtle cursor-responsive architectural light sheen */}
       <div
@@ -119,10 +119,10 @@ const CollectionCard = memo(function CollectionCard({
         className="pointer-events-none absolute top-0 left-0 w-56 h-56 rounded-full bg-radial from-accent-blue/12 via-white/30 to-transparent blur-xl"
       />
 
-      <div className="relative z-10 flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-label text-label-sm uppercase tracking-widest text-light-secondary">
+      <div className="relative z-10 flex flex-col gap-3 min-w-0">
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <span className="font-label text-label-sm uppercase tracking-widest text-light-secondary block">
               {ROOM_SCENES[product.room].label} · {product.category}
             </span>
             <h3 className="font-headline text-headline-md text-light-on-surface mt-1">
@@ -143,8 +143,8 @@ const CollectionCard = memo(function CollectionCard({
         </p>
       </div>
 
-      <div className="relative z-10 pt-4 border-t border-light-outline-variant/50 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="relative z-10 pt-4 border-t border-light-outline-variant/50 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {product.availableFinishes.map((fid) => {
             const opt = FINISH_OPTIONS[fid];
             const isSelected = fid === activeFinishId;
@@ -155,7 +155,7 @@ const CollectionCard = memo(function CollectionCard({
                 onClick={() => onSelectFinish(product.id, fid)}
                 aria-label={`Select ${opt.name} for ${product.name}`}
                 aria-pressed={isSelected}
-                className={`w-6 h-6 rounded-full border cursor-pointer transition-all duration-200 ${
+                className={`w-9 h-9 sm:w-7 sm:h-7 rounded-full border cursor-pointer transition-all duration-200 ${
                   isSelected
                     ? 'border-light-primary ring-2 ring-accent-blue scale-110'
                     : 'border-light-outline-variant hover:scale-105'
@@ -170,7 +170,7 @@ const CollectionCard = memo(function CollectionCard({
           type="button"
           strength={0.22}
           onClick={() => onInspect(product.id)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm uppercase tracking-widest hover:bg-light-primary-container transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm uppercase tracking-widest hover:bg-light-primary-container transition-colors whitespace-nowrap cursor-pointer"
         >
           <span
             className="material-symbols-outlined text-body-md text-accent-blue"
@@ -366,44 +366,49 @@ export default function App() {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
 
+    const isSmallViewport = window.innerWidth < 768;
+    const headerOffset = isSmallViewport ? 14 : 24;
+    const cardOffset = isSmallViewport ? 16 : 28;
+    const duration = isSmallViewport ? 0.55 : 0.72;
+
     const ctx = gsap.context(() => {
       gsap.from('[data-collection-header]', {
-        y: 24,
+        y: headerOffset,
         opacity: 0,
-        duration: 0.8,
+        duration,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: el,
-          start: 'top 84%',
+          start: 'top 86%',
           once: true,
         },
       });
 
       gsap.from('[data-room-suite-card]', {
-        y: 24,
+        y: headerOffset,
         opacity: 0,
-        duration: 0.7,
-        stagger: 0.1,
+        duration,
+        stagger: isSmallViewport ? 0.06 : 0.1,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '[data-room-suite-grid]',
-          start: 'top 84%',
+          start: 'top 86%',
           once: true,
         },
       });
 
       gsap.from('[data-collection-card]', {
-        y: 28,
+        y: cardOffset,
         opacity: 0,
-        duration: 0.7,
-        stagger: 0.08,
+        duration,
+        stagger: isSmallViewport ? 0.05 : 0.08,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '[data-collection-grid]',
-          start: 'top 84%',
+          start: 'top 86%',
           once: true,
         },
       });
@@ -413,7 +418,7 @@ export default function App() {
   }, []);
 
   return (
-    <div id="home" className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <div id="home" className="min-h-[100dvh] flex flex-col bg-light-surface text-light-on-surface">
       <Navigation
         inShowroomMode={inShowroomMode}
         isMuted={isMuted}
@@ -448,15 +453,15 @@ export default function App() {
         <section
           id="collections"
           ref={collectionsSectionRef}
-          className="py-16 sm:py-section bg-light-surface"
+          className="py-12 sm:py-section bg-light-surface"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+          <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12">
             {/* Architectural Pavilion Room Transitions Launcher */}
-            <div data-collection-header className="mb-12">
+            <div data-collection-header className="mb-10 sm:mb-12">
               <span className="font-label text-label-md uppercase tracking-widest text-light-secondary">
                 Spatial Pavilions
               </span>
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mt-2">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6 mt-2">
                 <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance max-w-2xl">
                   Sculpted for light, proportion, and seamless room transitions.
                 </h2>
@@ -464,7 +469,7 @@ export default function App() {
                   type="button"
                   strength={0.22}
                   onClick={handleEnterShowroom}
-                  className="inline-flex items-center gap-2 font-label text-label-lg uppercase tracking-widest text-light-on-surface hover:text-light-tertiary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="self-start md:self-auto inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 py-1 font-label text-label-lg uppercase tracking-widest text-light-on-surface hover:text-light-tertiary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Inspect All in 3D</span>
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -477,7 +482,7 @@ export default function App() {
             {/* 3 Interactive Room Transition Cards */}
             <div
               data-room-suite-grid
-              className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14"
+              className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 mb-12 sm:mb-14"
             >
               {(['living', 'bedroom', 'dining'] as RoomId[]).map((rid) => {
                 const room = ROOM_SCENES[rid];
@@ -488,13 +493,13 @@ export default function App() {
                     data-room-suite-card
                     type="button"
                     onClick={() => handleEnterRoom(rid)}
-                    className={`text-left rounded-md p-6 border transition-all duration-200 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1 ${
+                    className={`min-w-0 text-left rounded-md p-5 sm:p-6 border transition-all duration-200 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1 ${
                       isCurrent
                         ? 'bg-light-primary text-light-on-primary border-light-primary'
                         : 'bg-light-surface-container-low text-light-on-surface border-light-outline-variant/60 hover:border-light-primary'
                     }`}
                   >
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 min-w-0">
                       <span
                         className={`font-mono text-mono-sm uppercase tracking-widest ${
                           isCurrent ? 'text-accent-blue' : 'text-light-secondary'
@@ -525,7 +530,7 @@ export default function App() {
             </div>
 
             {/* Collection Filter Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-6 sm:mb-8">
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter collection by room">
                 {ROOM_TABS.map((tab) => {
                   const active = collectionFilter === tab.id;
@@ -535,7 +540,7 @@ export default function App() {
                       type="button"
                       onClick={() => setCollectionFilter(tab.id)}
                       aria-pressed={active}
-                      className={`px-4 py-2 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`min-h-[40px] sm:min-h-0 px-3.5 sm:px-4 py-2 rounded-sm font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-light-primary text-light-on-primary'
                           : 'bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface'
@@ -553,7 +558,7 @@ export default function App() {
 
             <div
               data-collection-grid
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1921px]:grid-cols-4 gap-5 sm:gap-6 lg:gap-8"
             >
               {filteredCatalog.map((product) => (
                 <CollectionCard
@@ -571,8 +576,8 @@ export default function App() {
         {/* Material Provenance / About (lazy-loaded with structural skeleton fallback) */}
         <Suspense
           fallback={
-            <section id="about" className="py-16 sm:py-section bg-light-surface">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+            <section id="about" className="py-12 sm:py-section bg-light-surface">
+              <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12 grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
                 {[0, 1, 2].map((idx) => (
                   <div
                     key={idx}
@@ -587,25 +592,25 @@ export default function App() {
         </Suspense>
       </main>
 
-      <footer className="bg-light-surface-container border-t border-light-outline-variant/60 py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
-          <div className="flex flex-col gap-2">
+      <footer className="bg-light-surface-container border-t border-light-outline-variant/60 py-10 sm:py-12">
+        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 sm:gap-8">
+          <div className="flex flex-col gap-2 min-w-0">
             <span className="font-display text-title-lg tracking-widest text-light-on-surface uppercase">
               FORM &amp; SPACE
             </span>
-            <p className="font-body text-body-sm text-light-on-surface-variant">
+            <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
               Architectural Furniture &amp; 3D Spatial Showroom · Milan &amp; Los Angeles
             </p>
           </div>
 
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-8">
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:gap-8">
             <a
               href="#home"
               onClick={(e) => {
                 e.preventDefault();
                 handleExitToHero();
               }}
-              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors"
+              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors py-1"
             >
               Home
             </a>
@@ -615,19 +620,19 @@ export default function App() {
                 e.preventDefault();
                 handleEnterShowroom();
               }}
-              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors"
+              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors py-1"
             >
               Showroom
             </a>
             <a
               href="#collections"
-              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors"
+              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors py-1"
             >
               Collections
             </a>
             <a
               href="#about"
-              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors"
+              className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface transition-colors py-1"
             >
               About
             </a>

@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import gsap from 'gsap';
 import {
   LIGHTING_PRESETS,
@@ -26,9 +25,46 @@ const _interiorColor = new THREE.Color();
 const _coveColor = new THREE.Color();
 const _bgColor = new THREE.Color();
 
+function createStudioEquirectTexture(): THREE.DataTexture {
+  const width = 64;
+  const height = 32;
+  const data = new Uint8Array(width * height * 4);
+
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1); // 0 = bottom, 1 = top
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const idx = (y * width + x) * 4;
+
+      // Warm ceiling bounce + cool window daylight lobe + soft limestone floor bounce
+      const skyWeight = Math.max(0, Math.min(1, (v - 0.35) / 0.55));
+      const floorBounce = 1 - skyWeight;
+      const windowLobe = Math.exp(-Math.pow((u - 0.25) * 4.2, 2)) * Math.exp(-Math.pow((v - 0.56) * 3.4, 2));
+      const softboxOverhead = Math.exp(-Math.pow((v - 0.92) * 5.0, 2)) * 0.45;
+
+      const r = Math.min(255, Math.round(156 * floorBounce + 216 * skyWeight + windowLobe * 42 + softboxOverhead * 36));
+      const g = Math.min(255, Math.round(142 * floorBounce + 220 * skyWeight + windowLobe * 38 + softboxOverhead * 32));
+      const b = Math.min(255, Math.round(124 * floorBounce + 228 * skyWeight + windowLobe * 32 + softboxOverhead * 24));
+
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export const LightingRig = memo(function LightingRig({
   isSoftwareGl,
-  shadowMapSize = 2048,
+  shadowMapSize = 1024,
   activeRoom,
   lightingPreset,
   coveColorOverride,
@@ -41,18 +77,18 @@ export const LightingRig = memo(function LightingRig({
   const coveRef = useRef<THREE.PointLight | null>(null);
   const initializedRef = useRef(false);
 
-  // Hermetic PMREM Studio Environment Lighting (zero external HDR fetch)
+  // Fast procedural studio equirectangular PMREM (<2ms, zero extra scene cubemap passes)
   useEffect(() => {
     const pmremGenerator = new THREE.PMREMGenerator(gl);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    const equirect = createStudioEquirectTexture();
+    const envTarget = pmremGenerator.fromEquirectangular(equirect);
     scene.environment = envTarget.texture;
+    equirect.dispose();
+    pmremGenerator.dispose();
 
     return () => {
       scene.environment = null;
       envTarget.dispose();
-      roomEnv.dispose();
-      pmremGenerator.dispose();
     };
   }, [gl, scene]);
 
@@ -186,44 +222,63 @@ export const LightingRig = memo(function LightingRig({
 
   return (
     <>
-      <ambientLight ref={ambientRef} intensity={0.3} color="#FFF8EE" />
-      <hemisphereLight ref={hemiRef} args={['#E6F0FA', '#B8A68E', 0.72]} />
+      <ambientLight ref={ambientRef} intensity={0.22} color="#FFF7EC" />
+      <hemisphereLight ref={hemiRef} args={['#DCEAF8', '#B59E82', 0.78]} />
 
       <directionalLight
         ref={sunRef}
-        position={[7.0, 6.1, 3.8]}
-        intensity={1.9}
-        color="#FFF4E0"
+        position={[7.8, 3.35, 1.9]}
+        intensity={2.55}
+        color="#FFF2DC"
         castShadow={!isSoftwareGl}
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
         shadow-camera-near={1}
-        shadow-camera-far={24}
-        shadow-camera-left={-6}
-        shadow-camera-right={6}
-        shadow-camera-top={6}
-        shadow-camera-bottom={-6}
-        shadow-bias={-0.0005}
+        shadow-camera-far={22}
+        shadow-camera-left={-5.2}
+        shadow-camera-right={5.2}
+        shadow-camera-top={5.2}
+        shadow-camera-bottom={-5.2}
+        shadow-radius={2.5}
+        shadow-bias={-0.0004}
         shadow-normalBias={0.02}
       />
 
+      {/* Warm interior window-bounce & ceiling fill */}
       <pointLight
         ref={interiorRef}
-        position={[-1.4, 2.9, 1.2]}
-        intensity={3.4}
+        position={[-1.2, 2.85, 0.9]}
+        intensity={2.6}
         distance={11}
         decay={1.8}
-        color="#FFEBD2"
+        color="#FFE8CC"
       />
 
       <pointLight
         ref={coveRef}
         position={[0, 3.35, -2.3]}
-        intensity={1.25}
+        intensity={0.95}
         distance={9}
         decay={1.8}
-        color="#7BD0FF"
+        color="#FFE2B5"
       />
+
+      {/* Subtle architectural sky dome beyond the floor-to-ceiling windows */}
+      <mesh scale={34}>
+        <sphereGeometry args={[1, 24, 16]} />
+        <meshBasicMaterial
+          side={THREE.BackSide}
+          depthWrite={false}
+          fog={false}
+          color={
+            lightingPreset === 'evening'
+              ? '#1E2C3E'
+              : lightingPreset === 'golden'
+                ? '#E7C8A4'
+                : '#D9E5EF'
+          }
+        />
+      </mesh>
     </>
   );
 });

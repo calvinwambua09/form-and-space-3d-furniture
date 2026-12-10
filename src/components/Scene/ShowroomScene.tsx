@@ -24,6 +24,7 @@ import {
   type RoomCustomization,
   type RoomId,
   type RoomSurfaceId,
+  type WallArtStyleId,
 } from '../../data/showroomCatalog';
 import { ArchitecturalRoom } from '../Furniture/ArchitecturalRoom';
 import { CurvedSofa } from '../Furniture/CurvedSofa';
@@ -67,6 +68,7 @@ interface ShowroomSceneProps {
   selectedProductId: ProductId | null;
   hoveredProductId: ProductId | null;
   finishes: Record<ProductId, FinishId>;
+  wallArtStyle?: WallArtStyleId;
   interactiveEnabled: boolean;
   frameloopActive: boolean;
   showHotspots: boolean;
@@ -178,8 +180,11 @@ function HotspotProjector({
         return;
       }
 
-      const x = (_projVec.x * 0.5 + 0.5) * size.width;
-      const y = (-_projVec.y * 0.5 + 0.5) * size.height;
+      const rawX = (_projVec.x * 0.5 + 0.5) * size.width;
+      const rawY = (-_projVec.y * 0.5 + 0.5) * size.height;
+      const x = THREE.MathUtils.clamp(rawX, 26, Math.max(26, size.width - 26));
+      const y = THREE.MathUtils.clamp(rawY, 78, Math.max(78, size.height - 86));
+      el.dataset.flip = x > size.width * 0.58 ? 'left' : 'right';
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
@@ -212,8 +217,11 @@ function ArchitecturalCalloutProjector({
         return;
       }
 
-      const x = (_projVec.x * 0.5 + 0.5) * size.width;
-      const y = (-_projVec.y * 0.5 + 0.5) * size.height;
+      const rawX = (_projVec.x * 0.5 + 0.5) * size.width;
+      const rawY = (-_projVec.y * 0.5 + 0.5) * size.height;
+      const x = THREE.MathUtils.clamp(rawX, 24, Math.max(24, size.width - 24));
+      const y = THREE.MathUtils.clamp(rawY, 78, Math.max(78, size.height - 86));
+      el.dataset.flip = x > size.width * 0.55 ? 'left' : 'right';
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
@@ -237,6 +245,7 @@ export const ShowroomScene = memo(function ShowroomScene({
   selectedProductId,
   hoveredProductId,
   finishes,
+  wallArtStyle = 'bas-relief',
   interactiveEnabled,
   frameloopActive,
   showHotspots,
@@ -330,7 +339,7 @@ export const ShowroomScene = memo(function ShowroomScene({
   return (
     <WebGLErrorBoundary fallback={fallbackView}>
       <div
-        className="w-full h-full relative"
+        className={`w-full h-full relative ${interactiveEnabled ? 'touch-none' : 'touch-pan-y'}`}
         onPointerLeave={() => {
           document.body.style.cursor = 'default';
           onHoverChange(null);
@@ -340,19 +349,19 @@ export const ShowroomScene = memo(function ShowroomScene({
       >
         <Canvas
           frameloop={frameloopActive ? 'always' : 'never'}
-          shadows={isSoftwareGl ? false : perfTier.isLowTier ? true : 'soft'}
+          shadows={!isSoftwareGl}
           dpr={isSoftwareGl ? 1 : perfTier.maxDpr}
           camera={{
             fov: 44,
             near: 0.1,
-            far: 45,
+            far: 60,
             position: cameraGoal.position,
           }}
           gl={{
             antialias: !isSoftwareGl && !perfTier.isMobile,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.06,
+            toneMappingExposure: 1.04,
           }}
           onCreated={({ gl }) => {
             gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -373,8 +382,8 @@ export const ShowroomScene = memo(function ShowroomScene({
             };
           }}
         >
-          <color attach="background" args={['#EFE9DF']} />
-          <fog attach="fog" args={['#EFE9DF', 9.5, 22]} />
+          <color attach="background" args={['#EAE3D6']} />
+          <fog attach="fog" args={['#EAE3D6', 13, 34]} />
 
           <LightingRig
             isSoftwareGl={isSoftwareGl}
@@ -436,6 +445,7 @@ export const ShowroomScene = memo(function ShowroomScene({
                   selectedId={selectedProductId}
                   hoveredId={hoveredProductId}
                   finishes={finishes}
+                  wallArtStyle={wallArtStyle}
                   rugColor={roomConfig.rugColor}
                   tableOffset={livingTableOffset}
                   onSelect={onSelectProduct}
@@ -454,6 +464,7 @@ export const ShowroomScene = memo(function ShowroomScene({
                     selectedId={selectedProductId}
                     hoveredId={hoveredProductId}
                     finishes={finishes}
+                    wallArtStyle={wallArtStyle}
                     rugColor={roomConfig.rugColor}
                     onSelect={onSelectProduct}
                     onHoverChange={onHoverChange}
@@ -472,6 +483,7 @@ export const ShowroomScene = memo(function ShowroomScene({
                     selectedId={selectedProductId}
                     hoveredId={hoveredProductId}
                     finishes={finishes}
+                    wallArtStyle={wallArtStyle}
                     rugColor={roomConfig.rugColor}
                     onSelect={onSelectProduct}
                     onHoverChange={onHoverChange}

@@ -7,13 +7,14 @@ import {
   createWallArtTexture,
   createWalnutTexture,
 } from '../../three/proceduralTextures';
-import type { FinishId, ProductId } from '../../data/showroomCatalog';
+import type { FinishId, ProductId, WallArtStyleId } from '../../data/showroomCatalog';
 import { useFurnitureMotion } from './useFurnitureMotion';
 
 interface BedroomSuiteProps {
   selectedId: ProductId | null;
   hoveredId: ProductId | null;
   finishes: Record<ProductId, FinishId>;
+  wallArtStyle?: WallArtStyleId;
   rugColor?: string;
   onSelect: (id: ProductId) => void;
   onHoverChange: (id: ProductId | null) => void;
@@ -25,6 +26,7 @@ export const BedroomSuite = memo(function BedroomSuite({
   selectedId,
   hoveredId,
   finishes,
+  wallArtStyle = 'bas-relief',
   rugColor = '#FFFFFF',
   onSelect,
   onHoverChange,
@@ -65,7 +67,10 @@ export const BedroomSuite = memo(function BedroomSuite({
   );
 
   const rugTex = useMemo(() => createRugTexture(maxAnisotropy), [maxAnisotropy]);
-  const artTex = useMemo(() => createWallArtTexture(maxAnisotropy), [maxAnisotropy]);
+  const artTex = useMemo(
+    () => createWallArtTexture(maxAnisotropy, wallArtStyle),
+    [maxAnisotropy, wallArtStyle]
+  );
 
   const makeHandlers = (id: ProductId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
@@ -216,12 +221,16 @@ export const BedroomSuite = memo(function BedroomSuite({
       {/* Wall Artwork centered above Platform Bed */}
       <group position={[-0.2, 2.08, -2.74]}>
         <mesh castShadow receiveShadow>
-          <boxGeometry args={[1.64, 1.02, 0.045]} />
-          <meshStandardMaterial map={walnutTex} roughness={0.4} />
+          <boxGeometry args={[1.64, 1.02, 0.05]} />
+          <meshStandardMaterial map={walnutTex} roughness={0.42} />
         </mesh>
-        <mesh position={[0, 0, 0.024]} receiveShadow>
-          <planeGeometry args={[1.52, 0.9]} />
-          <meshStandardMaterial map={artTex} roughness={0.86} />
+        <mesh position={[0, 0, 0.021]} receiveShadow>
+          <boxGeometry args={[1.56, 0.94, 0.01]} />
+          <meshStandardMaterial color="#EDE6DA" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0, 0.027]} receiveShadow>
+          <planeGeometry args={[1.4, 0.8]} />
+          <meshStandardMaterial map={artTex} roughness={0.88} />
         </mesh>
       </group>
     </group>

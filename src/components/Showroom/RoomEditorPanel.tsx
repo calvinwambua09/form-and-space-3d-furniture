@@ -143,10 +143,10 @@ export function RoomEditorPanel({
     <aside
       ref={panelRef}
       aria-label="Room Paint and Surfaces Studio"
-      className="pointer-events-auto w-[min(370px,92vw)] max-h-[calc(100vh-12rem)] overflow-y-auto rounded-md bg-light-surface-container-lowest/95 border border-light-outline-variant p-5 flex flex-col gap-4 shadow-md"
+      className="pointer-events-auto w-[min(23.5rem,calc(100vw-2rem))] max-h-[calc(100dvh-10.5rem)] sm:max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-md bg-light-surface-container-lowest/95 border border-light-outline-variant p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 shadow-md"
     >
       <header className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <span className="font-label text-label-sm uppercase tracking-widest text-light-tertiary">
             Room Studio · Click Any Surface in 3D
           </span>
@@ -159,7 +159,7 @@ export function RoomEditorPanel({
           type="button"
           onClick={onClose}
           aria-label="Close room editor"
-          className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-light-outline-variant/60 text-light-on-surface-variant hover:text-light-on-surface hover:border-light-primary transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-light-outline-variant/60 text-light-on-surface-variant hover:text-light-on-surface hover:border-light-primary transition-colors cursor-pointer shrink-0"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
             close
@@ -182,7 +182,7 @@ export function RoomEditorPanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectSurface(surfaceId)}
-                className={`px-2.5 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-widest text-left transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-wider sm:tracking-widest text-left transition-colors cursor-pointer truncate ${
                   active
                     ? 'bg-light-primary text-light-on-primary'
                     : 'bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface'
@@ -209,7 +209,7 @@ export function RoomEditorPanel({
                   key={mat.id}
                   type="button"
                   onClick={() => onUpdateRoom({ floorMaterial: mat.id, floorColor: '#FFFFFF' })}
-                  className={`flex items-center gap-2 px-2.5 py-2 rounded-sm border text-left transition-colors cursor-pointer ${
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-sm border text-left transition-colors cursor-pointer min-w-0 ${
                     selected
                       ? 'border-light-primary bg-light-surface-container-low'
                       : 'border-light-outline-variant/60 hover:border-light-primary'
@@ -252,7 +252,7 @@ export function RoomEditorPanel({
                 aria-label={`Paint ${ROOM_SURFACE_LABELS[activeSurface]} ${swatch.name}`}
                 aria-pressed={selected}
                 onClick={() => applyColor(swatch.hex)}
-                className={`w-7 h-7 rounded-full border transition-all duration-150 cursor-pointer ${
+                className={`w-9 h-9 sm:w-7 sm:h-7 rounded-full border transition-all duration-150 cursor-pointer ${
                   selected
                     ? 'border-light-primary ring-2 ring-accent-blue scale-110'
                     : 'border-light-outline-variant hover:scale-105'

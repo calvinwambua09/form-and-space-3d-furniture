@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
 import type { SoundscapeMode } from '../../audio/ambientSoundscape';
 import { MagneticButton } from '../Motion/MagneticButton';
 
@@ -26,40 +25,11 @@ export function Navigation({
 
   const links = [
     { label: 'Home', href: '#home', action: onExitToHero },
-    { label: 'Showroom', href: '#showroom', action: onEnterShowroom },
+    { label: 'Pavilions', href: '#pavilions' },
     { label: 'Collections', href: '#collections' },
-    { label: 'About', href: '#about' },
+    { label: 'Philosophy', href: '#about' },
+    { label: 'Showroom', href: '#showroom', action: onEnterShowroom },
   ];
-
-  // Animation 1: Fade in navigation elements cleanly on mount
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el || typeof window === 'undefined') return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
-    const ctx = gsap.context(() => {
-      gsap.from(el, {
-        y: -14,
-        opacity: 0,
-        duration: 0.85,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-      gsap.from('[data-nav-item]', {
-        y: -8,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.06,
-        delay: 0.15,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-    }, barRef);
-
-    return () => ctx.revert();
-  }, []);
 
   // Close mobile drawer on Escape, outside tap, or resize to desktop breakpoint
   useEffect(() => {

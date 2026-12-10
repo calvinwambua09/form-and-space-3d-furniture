@@ -34,9 +34,9 @@ const _tmpColor = new THREE.Color();
 
 function createPleatedCurtainGeometry(spanZ: number, heightY: number, folds: number): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
-  const steps = folds * 6;
+  const steps = folds * 20;
   const amp = 0.042;
-  const thickness = 0.008;
+  const thickness = 0.007;
 
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -56,10 +56,11 @@ function createPleatedCurtainGeometry(spanZ: number, heightY: number, folds: num
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: heightY,
     bevelEnabled: false,
-    curveSegments: 2,
+    curveSegments: 6,
     steps: 1,
   });
   geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -128,7 +129,7 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
       pergolaRafter: new THREE.BoxGeometry(2.75, 0.14, 0.065),
       canLightTrim: new THREE.CylinderGeometry(0.068, 0.068, 0.016, 20),
       canLightBulb: new THREE.CircleGeometry(0.048, 20),
-      leafCluster: new THREE.IcosahedronGeometry(0.28, 1),
+      leafCluster: new THREE.IcosahedronGeometry(0.28, 2),
     }),
     []
   );
@@ -276,13 +277,13 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
   const glassMat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: '#EAF4FA',
-        roughness: 0.05,
-        metalness: 0.06,
+        color: '#E5F0F7',
+        roughness: 0.04,
+        metalness: 0.08,
         reflectivity: 0.85,
-        clearcoat: isSoftwareGl ? 0 : 0.48,
+        clearcoat: isSoftwareGl ? 0 : 0.45,
         transparent: true,
-        opacity: isSoftwareGl ? 0.16 : 0.12,
+        opacity: isSoftwareGl ? 0.14 : 0.11,
         depthWrite: false,
       }),
     [isSoftwareGl]
@@ -596,7 +597,7 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
       {/* Architectural Acoustic Walnut Panelling on Left Wall */}
       <group position={[-3.535, 1.82, -0.7]} {...makeSurfaceHandlers('panelling')}>
         {/* Dark Acoustic Felt Backing */}
-        <mesh position={[-0.008, 0, 0]} receiveShadow>
+        <mesh position={[-0.005, 0, 0]} receiveShadow>
           <boxGeometry args={[0.014, 3.32, 2.55]} />
           <meshStandardMaterial color="#1F1A17" roughness={0.95} />
         </mesh>
@@ -609,41 +610,41 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         />
       </group>
 
-      {/* Minimal Baseboard Reveals */}
-      <mesh position={[-0.6, 0.05, -2.74]}>
-        <boxGeometry args={[6.0, 0.1, 0.025]} />
+      {/* Minimal Baseboard Reveals (flush cleanly in front of plaster faces) */}
+      <mesh position={[-0.6, 0.05, -2.736]}>
+        <boxGeometry args={[6.0, 0.1, 0.024]} />
         <meshStandardMaterial ref={baseboardBackMatRef} roughness={0.7} />
       </mesh>
-      <mesh position={[-3.54, 0.05, 0.9]}>
-        <boxGeometry args={[0.025, 0.1, 7.5]} />
+      <mesh position={[-3.536, 0.05, 0.9]}>
+        <boxGeometry args={[0.024, 0.1, 7.5]} />
         <meshStandardMaterial ref={baseboardLeftMatRef} roughness={0.7} />
       </mesh>
 
       {/* Architectural Ceiling Header Beam & Customizable Cove Light Strip */}
       <mesh
-        position={[-0.1, 3.68, -2.65]}
+        position={[-0.17, 3.66, -2.59]}
         castShadow
         {...makeSurfaceHandlers('ceiling')}
       >
-        <boxGeometry args={[7.4, 0.24, 0.42]} />
+        <boxGeometry args={[6.74, 0.24, 0.32]} />
         <meshStandardMaterial
           ref={beamMatRef}
           map={plasterTexture}
           bumpMap={plasterBump}
           bumpScale={0.004}
-          roughness={0.84}
+          roughness={0.86}
           emissive={ceilingHi.color}
           emissiveIntensity={ceilingHi.intensity}
         />
       </mesh>
-      <mesh position={[-0.1, 3.55, -2.46]} {...makeSurfaceHandlers('cove')}>
-        <boxGeometry args={[5.8, 0.022, 0.028]} />
+      <mesh position={[-0.17, 3.53, -2.44]} {...makeSurfaceHandlers('cove')}>
+        <boxGeometry args={[6.0, 0.02, 0.024]} />
         <meshStandardMaterial
           ref={coveMatRef}
           emissiveIntensity={
-            lightingPreset === 'evening' ? 2.1 : lightingPreset === 'golden' ? 0.85 : 0.95
+            lightingPreset === 'evening' ? 1.35 : lightingPreset === 'golden' ? 0.5 : 0.52
           }
-          roughness={0.25}
+          roughness={0.28}
         />
       </mesh>
 
@@ -677,10 +678,10 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
             rotation={[Math.PI / 2, 0, 0]}
           >
             <meshStandardMaterial
-              color="#FFF4DC"
+              color="#F5EBD8"
               emissive="#FFE1B2"
-              emissiveIntensity={lightingPreset === 'evening' ? 1.8 : 0.75}
-              roughness={0.25}
+              emissiveIntensity={lightingPreset === 'evening' ? 1.25 : 0.52}
+              roughness={0.28}
             />
           </mesh>
         </group>
@@ -735,19 +736,19 @@ export const ArchitecturalRoom = memo(function ArchitecturalRoom({
         ))}
       </group>
 
-      {/* Back-Right Glazing Span connecting Back Wall to Window Corner */}
-      <group position={[2.88, 0, -2.85]} {...makeSurfaceHandlers('frames')}>
+      {/* Back-Right Glazing Span cleanly bridging x = 2.50..3.20 without coplanar overlaps */}
+      <group position={[2.85, 0, -2.85]} {...makeSurfaceHandlers('frames')}>
         <mesh position={[0, 3.74, 0]} material={frameMat}>
-          <boxGeometry args={[0.85, 0.12, 0.1]} />
+          <boxGeometry args={[0.7, 0.12, 0.1]} />
         </mesh>
         <mesh position={[0, 0.04, 0]} material={frameMat}>
-          <boxGeometry args={[0.85, 0.08, 0.1]} />
+          <boxGeometry args={[0.7, 0.08, 0.1]} />
         </mesh>
-        <mesh position={[0.37, 1.89, 0]} material={frameMat} castShadow>
-          <boxGeometry args={[0.08, 3.7, 0.1]} />
+        <mesh position={[-0.33, 1.89, 0]} material={frameMat} castShadow>
+          <boxGeometry args={[0.04, 3.7, 0.1]} />
         </mesh>
-        <mesh position={[-0.02, 1.89, 0]} material={glassMat} renderOrder={2}>
-          <boxGeometry args={[0.74, 3.62, 0.018]} />
+        <mesh position={[0.02, 1.89, 0]} material={glassMat} renderOrder={2}>
+          <boxGeometry args={[0.66, 3.62, 0.018]} />
         </mesh>
       </group>
     </group>

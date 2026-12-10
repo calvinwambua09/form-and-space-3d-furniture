@@ -72,6 +72,7 @@ interface ShowroomSceneProps {
   interactiveEnabled: boolean;
   frameloopActive: boolean;
   showHotspots: boolean;
+  heroOverlayActive?: boolean;
   hotspotAnchors: HotspotAnchorMap;
   calloutAnchors: CalloutAnchorMap;
   scrollProgressRef: React.RefObject<number>;
@@ -138,16 +139,36 @@ function SceneReadyNotifier({ onReady }: { onReady: () => void }) {
 const _projVec = new THREE.Vector3();
 const DEFAULT_TRANSFORM: FurnitureTransform = { x: 0, z: 0, rotY: 0 };
 
+function isInsideHeroSafeZone(
+  rawX: number,
+  rawY: number,
+  width: number,
+  height: number
+): boolean {
+  // Always keep clear of top navigation bar
+  if (rawY < 76) return true;
+  if (width < 768) {
+    // Mobile: lower band holds Hero copy, CTAs, and bottom controls strip
+    return rawY > height * 0.44;
+  }
+  // Desktop / tablet: lower-left holds Hero headline/CTAs; bottom strip holds experience controls
+  const inHeroCopyBand = rawY > height * 0.5 && rawX < width * 0.56;
+  const inBottomControlBand = rawY > height - 120;
+  return inHeroCopyBand || inBottomControlBand;
+}
+
 function HotspotProjector({
   anchors,
   activeRoom,
   furnitureTransforms,
   enabled,
+  heroOverlayActive,
 }: {
   anchors: HotspotAnchorMap;
   activeRoom: RoomId;
   furnitureTransforms: Partial<Record<ProductId, FurnitureTransform>>;
   enabled: boolean;
+  heroOverlayActive: boolean;
 }) {
   useFrame(({ camera, size }) => {
     if (!enabled) return;
@@ -182,8 +203,16 @@ function HotspotProjector({
 
       const rawX = (_projVec.x * 0.5 + 0.5) * size.width;
       const rawY = (-_projVec.y * 0.5 + 0.5) * size.height;
+
+      if (heroOverlayActive && isInsideHeroSafeZone(rawX, rawY, size.width, size.height)) {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+        return;
+      }
+
+      const maxY = heroOverlayActive ? Math.max(78, size.height - 130) : Math.max(78, size.height - 86);
       const x = THREE.MathUtils.clamp(rawX, 26, Math.max(26, size.width - 26));
-      const y = THREE.MathUtils.clamp(rawY, 78, Math.max(78, size.height - 86));
+      const y = THREE.MathUtils.clamp(rawY, 78, maxY);
       el.dataset.flip = x > size.width * 0.58 ? 'left' : 'right';
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
@@ -197,9 +226,11 @@ function HotspotProjector({
 function ArchitecturalCalloutProjector({
   anchors,
   enabled,
+  heroOverlayActive,
 }: {
   anchors: CalloutAnchorMap;
   enabled: boolean;
+  heroOverlayActive: boolean;
 }) {
   useFrame(({ camera, size }) => {
     if (!enabled) return;
@@ -219,8 +250,16 @@ function ArchitecturalCalloutProjector({
 
       const rawX = (_projVec.x * 0.5 + 0.5) * size.width;
       const rawY = (-_projVec.y * 0.5 + 0.5) * size.height;
+
+      if (heroOverlayActive && isInsideHeroSafeZone(rawX, rawY, size.width, size.height)) {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+        return;
+      }
+
+      const maxY = heroOverlayActive ? Math.max(78, size.height - 130) : Math.max(78, size.height - 86);
       const x = THREE.MathUtils.clamp(rawX, 24, Math.max(24, size.width - 24));
-      const y = THREE.MathUtils.clamp(rawY, 78, Math.max(78, size.height - 86));
+      const y = THREE.MathUtils.clamp(rawY, 78, maxY);
       el.dataset.flip = x > size.width * 0.55 ? 'left' : 'right';
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
@@ -249,6 +288,7 @@ export const ShowroomScene = memo(function ShowroomScene({
   interactiveEnabled,
   frameloopActive,
   showHotspots,
+  heroOverlayActive = false,
   hotspotAnchors,
   calloutAnchors,
   scrollProgressRef,
@@ -353,18 +393,20 @@ export const ShowroomScene = memo(function ShowroomScene({
           dpr={isSoftwareGl ? 1 : perfTier.maxDpr}
           camera={{
             fov: 44,
-            near: 0.1,
-            far: 60,
+            near: 0.18,
+            far: 48,
             position: cameraGoal.position,
           }}
           gl={{
-            antialias: !isSoftwareGl && !perfTier.isMobile,
+            antialias: !isSoftwareGl,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.04,
+            toneMappingExposure: 0.91,
           }}
           onCreated={({ gl }) => {
             gl.outputColorSpace = THREE.SRGBColorSpace;
+            gl.shadowMap.enabled = !isSoftwareGl;
+            gl.shadowMap.type = THREE.PCFSoftShadowMap;
             canvasCleanupRef.current?.();
             const canvas = gl.domElement;
             const handleLost = (e: Event) => {
@@ -515,10 +557,12 @@ export const ShowroomScene = memo(function ShowroomScene({
               activeRoom={activeRoom}
               furnitureTransforms={furnitureTransforms}
               enabled={showHotspots && !vrMode && frameloopActive}
+              heroOverlayActive={heroOverlayActive}
             />
             <ArchitecturalCalloutProjector
               anchors={calloutAnchors}
               enabled={showHotspots && !vrMode && frameloopActive}
+              heroOverlayActive={heroOverlayActive}
             />
             {vrMode && (
               <Suspense fallback={null}>

@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import React from 'react';
 import { MagneticButton } from '../Motion/MagneticButton';
 
 interface HeroProps {
@@ -17,109 +16,36 @@ export function Hero({
   onExploreCollection,
   scrollContainerRef,
 }: HeroProps) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const introPlayedRef = useRef(false);
-
-  // Animation 1: Immediate staggered headline reveal without blocking LCP behind WebGL sceneReady
-  useEffect(() => {
-    if (!visible || introPlayedRef.current) return;
-    introPlayedRef.current = true;
-
-    const root = rootRef.current;
-    if (!root || typeof window === 'undefined') return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline();
-      tl.from('[data-hero-word]', {
-        yPercent: 45,
-        duration: 0.65,
-        stagger: 0.07,
-        ease: 'power3.out',
-        clearProps: 'transform',
-      })
-        .from(
-          '[data-hero-sub]',
-          {
-            y: 12,
-            duration: 0.55,
-            ease: 'power3.out',
-            clearProps: 'transform',
-          },
-          '-=0.45'
-        )
-        .from(
-          '[data-hero-cta]',
-          {
-            y: 12,
-            duration: 0.5,
-            stagger: 0.06,
-            ease: 'power3.out',
-            clearProps: 'transform',
-          },
-          '-=0.4'
-        )
-        .from(
-          '[data-hero-cue]',
-          {
-            opacity: 0,
-            duration: 0.5,
-            ease: 'power2.out',
-            clearProps: 'opacity',
-          },
-          '-=0.35'
-        );
-    }, rootRef);
-
-    return () => ctx.revert();
-  }, [visible]);
-
   if (!visible) return null;
 
   return (
     <div
       ref={(node) => {
-        rootRef.current = node;
         if (scrollContainerRef) {
           scrollContainerRef.current = node;
         }
       }}
-      className="absolute inset-0 z-20 flex items-end pb-36 sm:pb-32 lg:pb-24 pt-20 sm:pt-28 [@media(max-height:520px)]:pt-16 [@media(max-height:520px)]:pb-16 pointer-events-none transition-opacity duration-150"
+      className="relative z-20 w-full pointer-events-none transition-opacity duration-150"
     >
-      {/* Subtle bottom-left architectural legibility scrim keeping the 3D sofa and table crisp */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#140F0C]/65 via-[#140F0C]/20 to-transparent pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-full md:w-2/3 bg-gradient-to-r from-[#140F0C]/45 via-[#140F0C]/10 to-transparent pointer-events-none"
-      />
-
       <div className="relative z-10 w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12 flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-8">
-        <div className="max-w-xl min-w-0 flex flex-col gap-2.5 sm:gap-4 pointer-events-auto">
-          <h1 className="font-display text-display-xl-mobile md:text-display-xl text-white tracking-tight text-balance flex flex-wrap gap-x-2.5 sm:gap-x-4 gap-y-0.5 sm:gap-y-1">
+        <div className="max-w-xl min-w-0 flex flex-col gap-2.5 sm:gap-3.5 pointer-events-auto">
+          <span className="font-label text-label-sm uppercase tracking-[0.22em] text-accent-blue-glow/95">
+            Architectural Furniture · Live 3D Pavilion
+          </span>
+          <h1 className="font-display text-display-xl-mobile md:text-display-xl text-white tracking-tight text-balance flex flex-wrap gap-x-2.5 sm:gap-x-4 gap-y-0.5 sm:gap-y-1 drop-shadow-[0_2px_14px_rgba(14,10,8,0.45)]">
             {HEADLINE_WORDS.map((word) => (
-              <span key={word} className="inline-block overflow-hidden align-bottom">
-                <span data-hero-word className="inline-block will-change-transform">
-                  {word}
-                </span>
+              <span key={word} className="inline-block">
+                {word}
               </span>
             ))}
           </h1>
 
-          <p
-            data-hero-sub
-            className="font-body text-body-lg text-[#F6F3EE] max-w-prose text-pretty [@media(max-height:480px)]:text-body-sm"
-          >
-            Experience furniture beyond the ordinary.
+          <p className="font-body text-body-md sm:text-body-lg text-[#F6F3EE]/95 max-w-md text-pretty [@media(max-height:480px)]:text-body-sm">
+            Experience sculpted living furniture, curated wall artifacts, and bespoke room finishes in real-time 3D.
           </p>
 
-          <div className="pt-1 sm:pt-2 flex flex-wrap items-center gap-2.5 sm:gap-4">
+          <div className="pt-1 sm:pt-2 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
             <MagneticButton
-              data-hero-cta
               type="button"
               strength={0.26}
               onClick={onExploreCollection}
@@ -129,7 +55,6 @@ export function Hero({
             </MagneticButton>
 
             <MagneticButton
-              data-hero-cta
               type="button"
               strength={0.26}
               onClick={onEnterShowroom}
@@ -143,7 +68,7 @@ export function Hero({
           </div>
         </div>
 
-        <div data-hero-cue className="hidden md:flex flex-col items-center gap-2 pb-1 pointer-events-none">
+        <div className="hidden md:flex flex-col items-center gap-2 pb-1 pointer-events-none">
           <span className="font-label text-label-sm uppercase tracking-widest text-white/85">
             Scroll or Orbit
           </span>

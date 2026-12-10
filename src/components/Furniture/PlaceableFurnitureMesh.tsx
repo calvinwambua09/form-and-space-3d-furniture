@@ -38,9 +38,9 @@ export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
   const fabricColors = useMemo(() => {
-    if (item.finishId === 'warm-oat') return { base: '#DFD2BF', accent: '#C8B8A2' };
-    if (item.finishId === 'charcoal-linen') return { base: '#43403C', accent: '#312E2A' };
-    return { base: '#F4EFE6', accent: '#E2D8C8' };
+    if (item.finishId === 'warm-oat') return { base: '#D8CCBA', accent: '#BFAEA0' };
+    if (item.finishId === 'charcoal-linen') return { base: '#403C38', accent: '#2E2B27' };
+    return { base: '#E6DDD0', accent: '#CFC2AE' };
   }, [item.finishId]);
 
   const walnutTone = useMemo(() => {
@@ -105,7 +105,7 @@ export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
     },
   };
 
-  // Wall-mounted coordinates: flush against Back Wall (z = -2.742) or Left Wall (x = -3.542 / -3.48 over slats)
+  // Wall-mounted coordinates: flush cleanly in front of Back Wall (z = -2.73) or Left Wall (x = -3.532 / -3.47 over slats)
   let posX = item.x;
   let posY = 0;
   let posZ = item.z;
@@ -115,12 +115,12 @@ export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
     posY = item.y ?? 2.02;
     if (item.wallSide === 'left') {
       const overSlats = item.z >= -2.02 && item.z <= 0.62;
-      posX = overSlats ? -3.475 : -3.542;
+      posX = overSlats ? -3.47 : -3.532;
       posZ = item.z;
       rotY = Math.PI / 2;
     } else {
       posX = item.x;
-      posZ = -2.742;
+      posZ = -2.73;
       rotY = 0;
     }
   }
@@ -236,13 +236,13 @@ export const PlaceableFurnitureMesh = memo(function PlaceableFurnitureMesh({
             <mesh position={[0, 1.56, 0]} castShadow>
               <cylinderGeometry args={[0.17, 0.22, 0.34, 28]} />
               <meshStandardMaterial
-                color="#FFF5E4"
+                color="#EFE8DA"
                 emissive="#FFDAA6"
-                emissiveIntensity={0.65}
-                roughness={0.6}
+                emissiveIntensity={0.42}
+                roughness={0.68}
               />
             </mesh>
-            <pointLight position={[0, 1.5, 0]} intensity={1.1} distance={4.5} decay={2} color="#FFE0B5" />
+            <pointLight position={[0, 1.5, 0]} intensity={0.75} distance={4.5} decay={2} color="#FFE0B5" />
           </group>
         )}
 

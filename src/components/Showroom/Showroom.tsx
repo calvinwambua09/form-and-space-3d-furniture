@@ -1,6 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   ARCHITECTURAL_CALLOUTS,
   DEFAULT_ROOM_CUSTOMIZATION,
@@ -30,9 +28,9 @@ import { MagneticButton } from '../Motion/MagneticButton';
 import { LightingMenu } from './LightingMenu';
 import { ArchitecturalCallout } from './ArchitecturalCallout';
 
-const ShowroomScene = lazy(() =>
-  import('../Scene/ShowroomScene').then((m) => ({ default: m.ShowroomScene }))
-);
+const loadShowroomScene = () =>
+  import('../Scene/ShowroomScene').then((m) => ({ default: m.ShowroomScene }));
+const ShowroomScene = lazy(loadShowroomScene);
 const ProductPanel = lazy(() =>
   import('../ProductPanel/ProductPanel').then((m) => ({ default: m.ProductPanel }))
 );
@@ -51,7 +49,10 @@ const VrOverlay = lazy(() =>
 
 const ZERO_TRANSFORM: FurnitureTransform = { x: 0, z: 0, rotY: 0 };
 
-gsap.registerPlugin(ScrollTrigger);
+export interface StudioCommand {
+  type: 'add-furniture' | 'wall-art' | 'paint-room' | 'vr';
+  nonce: number;
+}
 
 interface ShowroomProps {
   activeRoom: RoomId;
@@ -70,6 +71,9 @@ interface ShowroomProps {
   onToggleMute: () => void;
   onChangeSoundscapeMode: (mode: SoundscapeMode) => void;
   onChangePianoVolume: (volume: number) => void;
+  lightingPreset?: LightingPresetId;
+  onChangeLightingPreset?: (preset: LightingPresetId) => void;
+  studioCommand?: StudioCommand | null;
 }
 
 const ROOM_ORDER: RoomId[] = ['living', 'bedroom', 'dining'];
@@ -120,6 +124,9 @@ export function Showroom({
   onToggleMute,
   onChangeSoundscapeMode,
   onChangePianoVolume,
+  lightingPreset: controlledLightingPreset,
+  onChangeLightingPreset,
+  studioCommand,
 }: ShowroomProps) {
   const scrollSectionRef = useRef<HTMLElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -172,8 +179,9 @@ export function Showroom({
     () => typeof document === 'undefined' || !document.hidden
   );
 
-  // Paint Hero & Navigation on Frame 0 before hydrating the WebGL canvas & 3D scene chunks
+  // Paint Hero & Navigation on Frame 0 while warming ShowroomScene chunk immediately
   useEffect(() => {
+    void loadShowroomScene();
     const rafId = requestAnimationFrame(() => {
       setCanvasMounted(true);
     });
@@ -186,7 +194,18 @@ export function Showroom({
   const [vrMode, setVrMode] = useState(false);
   const [vrIpdMm, setVrIpdMm] = useState(64);
   const [gyroEnabled, setGyroEnabled] = useState(false);
-  const [lightingPreset, setLightingPreset] = useState<LightingPresetId>('morning');
+  const [internalLightingPreset, setInternalLightingPreset] = useState<LightingPresetId>('morning');
+  const lightingPreset = controlledLightingPreset ?? internalLightingPreset;
+  const setLightingPreset = useCallback(
+    (next: LightingPresetId) => {
+      if (onChangeLightingPreset) {
+        onChangeLightingPreset(next);
+      } else {
+        setInternalLightingPreset(next);
+      }
+    },
+    [onChangeLightingPreset]
+  );
   const [roomConfig, setRoomConfig] = useState<RoomCustomization>(DEFAULT_ROOM_CUSTOMIZATION);
   const [wallArtStyle, setWallArtStyle] = useState<WallArtStyleId>('bas-relief');
   const [roomEditorOpen, setRoomEditorOpen] = useState(false);
@@ -277,8 +296,7 @@ export function Showroom({
   // Smooth fade-out of non-blocking 3D loading status badge once WebGL scene mounts
   useEffect(() => {
     if (!sceneReady || loaderDismissed) return;
-    const el = loaderRef.current;
-    if (!el || typeof window === 'undefined') {
+    if (typeof window === 'undefined') {
       setLoaderDismissed(true);
       return;
     }
@@ -289,18 +307,11 @@ export function Showroom({
       return;
     }
 
-    const tween = gsap.to(el, {
-      opacity: 0,
-      duration: 0.45,
-      ease: 'power2.out',
-      onComplete: () => setLoaderDismissed(true),
-    });
-    return () => {
-      tween.kill();
-    };
+    const timerId = window.setTimeout(() => setLoaderDismissed(true), 320);
+    return () => window.clearTimeout(timerId);
   }, [sceneReady, loaderDismissed]);
 
-  // Animation 3: Zero-rerender GSAP ScrollTrigger synchronizing camera + direct DOM story overlay updates
+  // Animation 3: Zero-rerender passive scroll tracking synchronizing camera + direct DOM story overlay updates
   const storyTrackActive = isDesktopStory && !inShowroomMode && !selectedProductId && !isFullscreen;
 
   useEffect(() => {
@@ -346,36 +357,32 @@ export function Showroom({
       setCursorSwayAllowedByScroll((prev) => (prev === nextSway ? prev : nextSway));
     };
 
-    applyScrollUi(scrollProgressRef.current);
+    let rafPending = false;
+    const syncProgress = () => {
+      rafPending = false;
+      const section = scrollSectionRef.current;
+      if (!section) return;
+      const rect = section.getBoundingClientRect();
+      const totalScrollable = Math.max(1, rect.height - window.innerHeight);
+      const progress = Math.max(0, Math.min(1, -rect.top / totalScrollable));
+      scrollProgressRef.current = progress;
+      applyScrollUi(progress);
+    };
 
-    const trigger = ScrollTrigger.create({
-      trigger: scrollSectionRef.current,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => {
-        scrollProgressRef.current = self.progress;
-        applyScrollUi(self.progress);
-      },
-    });
+    const onScroll = () => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(syncProgress);
+    };
 
-    const rafId = requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-    });
+    syncProgress();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
 
     return () => {
-      cancelAnimationFrame(rafId);
-      trigger.kill();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     };
-  }, [storyTrackActive]);
-
-  // Recalculate downstream ScrollTrigger positions when Showroom exits story track height
-  useEffect(() => {
-    if (storyTrackActive) return;
-    const rafId = requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-    });
-    return () => cancelAnimationFrame(rafId);
   }, [storyTrackActive]);
 
   // Reset hover states and cursor whenever active room changes
@@ -499,11 +506,11 @@ export function Showroom({
 
       if (spec.placement === 'wall') {
         const wallSpots: Array<{ wallSide: 'back' | 'left'; x: number; y: number; z: number; rotY: number }> = [
-          { wallSide: 'back', x: 1.5, y: 2.02, z: -2.742, rotY: 0 },
-          { wallSide: 'back', x: -1.95, y: 2.02, z: -2.742, rotY: 0 },
-          { wallSide: 'left', x: -3.542, y: 2.02, z: 1.55, rotY: Math.PI / 2 },
-          { wallSide: 'left', x: -3.475, y: 2.02, z: -0.7, rotY: Math.PI / 2 },
-          { wallSide: 'left', x: -3.542, y: 2.02, z: 2.45, rotY: Math.PI / 2 },
+          { wallSide: 'back', x: 1.5, y: 2.02, z: -2.73, rotY: 0 },
+          { wallSide: 'back', x: -1.95, y: 2.02, z: -2.73, rotY: 0 },
+          { wallSide: 'left', x: -3.532, y: 2.02, z: 1.55, rotY: Math.PI / 2 },
+          { wallSide: 'left', x: -3.47, y: 2.02, z: -0.7, rotY: Math.PI / 2 },
+          { wallSide: 'left', x: -3.532, y: 2.02, z: 2.45, rotY: Math.PI / 2 },
         ];
         const existingWallCount = existingInRoom.filter((i) => {
           const itemSpec = PLACEABLE_FURNITURE_CATALOG.find((s) => s.key === i.catalogKey);
@@ -733,6 +740,13 @@ export function Showroom({
 
   const activeRoomConfig = ROOM_SCENES[activeRoom];
   const frameloopActive = isCanvasInView && isTabVisible;
+  const heroOverlayVisible =
+    !inShowroomMode &&
+    !vrMode &&
+    !selectedProductId &&
+    !selectedPlacedId &&
+    !roomEditorOpen &&
+    !addFurnitureOpen;
   const isInteractiveMode =
     inShowroomMode ||
     vrMode ||
@@ -742,6 +756,31 @@ export function Showroom({
     addFurnitureOpen ||
     isFullscreen;
   const interactiveCanvasEnabled = !isTouchOrNarrow || isInteractiveMode;
+
+  const lastStudioNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (!studioCommand || studioCommand.nonce === lastStudioNonceRef.current) return;
+    lastStudioNonceRef.current = studioCommand.nonce;
+
+    onSelectProduct(null);
+    setSelectedPlacedId(null);
+
+    if (studioCommand.type === 'add-furniture') {
+      setRoomEditorOpen(false);
+      setAddCatalogFilter('all');
+      setAddFurnitureOpen(true);
+    } else if (studioCommand.type === 'wall-art') {
+      setRoomEditorOpen(false);
+      setAddCatalogFilter('wall');
+      setAddFurnitureOpen(true);
+    } else if (studioCommand.type === 'paint-room') {
+      setAddFurnitureOpen(false);
+      setActiveSurface('allWalls');
+      setRoomEditorOpen(true);
+    } else if (studioCommand.type === 'vr' && !vrMode) {
+      void handleToggleVrMode();
+    }
+  }, [handleToggleVrMode, onSelectProduct, studioCommand, vrMode]);
 
   return (
     <section
@@ -787,6 +826,7 @@ export function Showroom({
               interactiveEnabled={interactiveCanvasEnabled}
               frameloopActive={frameloopActive}
               showHotspots={showHotspots}
+              heroOverlayActive={heroOverlayVisible && !isFullscreen}
               hotspotAnchors={hotspotAnchors}
               calloutAnchors={calloutAnchors}
               scrollProgressRef={scrollProgressRef}
@@ -863,7 +903,9 @@ export function Showroom({
             ref={loaderRef}
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 inline-flex flex-col gap-1.5 px-4 py-2 rounded-sm bg-[#140F0C]/85 border border-white/15 text-white shadow-sm"
+            className={`pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 inline-flex flex-col gap-1.5 px-4 py-2 rounded-sm bg-[#140F0C]/85 border border-white/15 text-white shadow-sm transition-opacity duration-300 ${
+              sceneReady ? 'opacity-0' : 'opacity-100'
+            }`}
           >
             <div className="flex items-center gap-2.5">
               <span
@@ -882,20 +924,159 @@ export function Showroom({
           </div>
         )}
 
-        {/* Immediate Above-the-Fold Hero Overlay */}
-        <Hero
-          visible={
-            !inShowroomMode &&
-            !vrMode &&
-            !selectedProductId &&
-            !selectedPlacedId &&
-            !roomEditorOpen &&
-            !addFurnitureOpen
-          }
-          scrollContainerRef={heroScrollRef}
-          onEnterShowroom={onEnterShowroom}
-          onExploreCollection={onExploreCollection}
-        />
+        {/* Non-Overlapping Hero Layer + Compact Experience Controls Bar (CSS Grid Rows) */}
+        {heroOverlayVisible && (
+          <div
+            ref={heroScrollRef}
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-end transition-opacity duration-150"
+          >
+            {/* Subtle bottom/left gradient scrim for crisp editorial text legibility without darkening upper 3D room */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[66%] md:h-[58%] bg-gradient-to-t from-[#140F0C]/86 via-[#140F0C]/45 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden md:block pointer-events-none absolute inset-y-0 left-0 w-[52%] bg-gradient-to-r from-[#140F0C]/36 via-[#140F0C]/14 to-transparent"
+            />
+
+            <div className="relative z-10 grid grid-rows-[minmax(0,1fr)_auto_auto] h-full pt-[4.5rem] sm:pt-24 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-6">
+              {/* Row 1: Breathing window exposing 3D architectural room & hotspots */}
+              <div className="min-h-[112px] sm:min-h-[140px]" aria-hidden="true" />
+
+              {/* Row 2: Main Editorial Hero Copy & Primary CTAs */}
+              <Hero
+                visible={heroOverlayVisible}
+                onEnterShowroom={onEnterShowroom}
+                onExploreCollection={onExploreCollection}
+              />
+
+              {/* Row 3: Compact Scrollable Bottom Experience Control Panel (never overlaps CTAs or Headline) */}
+              {sceneReady && !isFullscreen && (
+                <div className="relative z-20 w-full mt-3.5 sm:mt-5">
+                  <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12">
+                    <div
+                      role="region"
+                      aria-label="3D room studio and sensory experience controls"
+                      className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar rounded-md bg-[#140F0C]/88 backdrop-blur-md border border-white/18 p-1.5 sm:px-3 sm:py-2 shadow-[0_12px_30px_rgba(20,15,12,0.32)]"
+                    >
+                      <MagneticButton
+                        type="button"
+                        strength={0.18}
+                        onClick={() => {
+                          setAddCatalogFilter('all');
+                          setAddFurnitureOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-sm bg-white/6 border border-white/18 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue hover:bg-white/12 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                          add_box
+                        </span>
+                        <span>Add Furniture</span>
+                      </MagneticButton>
+
+                      <MagneticButton
+                        type="button"
+                        strength={0.18}
+                        onClick={() => {
+                          setAddCatalogFilter('wall');
+                          setAddFurnitureOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-sm bg-white/6 border border-white/18 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue hover:bg-white/12 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                          gallery_thumbnail
+                        </span>
+                        <span>Wall Art</span>
+                      </MagneticButton>
+
+                      <MagneticButton
+                        type="button"
+                        strength={0.18}
+                        onClick={() => handleSelectSurface('allWalls')}
+                        className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-sm bg-white/6 border border-white/18 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue hover:bg-white/12 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                          format_paint
+                        </span>
+                        <span>Paint Room</span>
+                      </MagneticButton>
+
+                      <LightingMenu
+                        activePreset={lightingPreset}
+                        onSelectPreset={setLightingPreset}
+                        variant="hero"
+                      />
+
+                      <div className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 rounded-sm bg-white/6 border border-white/18 text-white shrink-0">
+                        <button
+                          type="button"
+                          onClick={onToggleMute}
+                          aria-pressed={!isMuted}
+                          aria-label={isMuted ? 'Unmute ambient showroom sound' : 'Mute ambient showroom sound'}
+                          className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-widest hover:text-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span
+                            className={`material-symbols-outlined text-body-md ${isMuted ? 'text-white/70' : 'text-accent-blue'}`}
+                            aria-hidden="true"
+                          >
+                            {isMuted ? 'volume_off' : 'music_note'}
+                          </span>
+                          <span>
+                            {isMuted
+                              ? 'Sound Off'
+                              : soundscapeMode === 'piano'
+                                ? 'Soft Piano'
+                                : 'Room Tone'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeSoundscapeMode(soundscapeMode === 'piano' ? 'room' : 'piano')
+                          }
+                          title="Switch between Soft Piano and Ambient Room Tone"
+                          className="border-l border-white/20 pl-2 font-mono text-mono-sm text-white/80 hover:text-accent-blue transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {soundscapeMode === 'piano' ? 'Piano' : 'Room'}
+                        </button>
+                        <label className="inline-flex items-center gap-1.5 border-l border-white/20 pl-2 font-mono text-mono-sm text-white/75 whitespace-nowrap">
+                          <span>Vol</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={2}
+                            value={Math.round(pianoVolume * 100)}
+                            onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
+                            aria-label="Soft piano volume"
+                            className="w-12 sm:w-16 accent-[#38BDF8] cursor-pointer"
+                          />
+                          <span className="tabular-nums w-8 text-right">
+                            {Math.round(pianoVolume * 100)}%
+                          </span>
+                        </label>
+                      </div>
+
+                      <MagneticButton
+                        type="button"
+                        strength={0.18}
+                        onClick={handleToggleVrMode}
+                        aria-pressed={vrMode}
+                        className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-sm bg-white/6 border border-white/18 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue hover:bg-white/12 transition-colors cursor-pointer whitespace-nowrap shrink-0 ml-auto"
+                      >
+                        <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
+                          vrpano
+                        </span>
+                        <span>VR Mode</span>
+                      </MagneticButton>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Animation 3: Scroll Storytelling Architectural Chapter Overlay (imperative DOM progress) */}
         {storyTrackActive && (
@@ -955,129 +1136,6 @@ export function Showroom({
             </div>
           </div>
         )}
-
-        {/* Hero Quick Controls: Add Furniture, Paint Room, Lighting, Audio/Piano Vol & VR Mode (bottom-right) */}
-        {!inShowroomMode &&
-          !vrMode &&
-          !selectedProductId &&
-          !selectedPlacedId &&
-          !roomEditorOpen &&
-          !addFurnitureOpen &&
-          !isFullscreen &&
-          sceneReady && (
-            <div className="absolute bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-6 sm:right-6 lg:right-12 z-30 flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2">
-              <MagneticButton
-                type="button"
-                strength={0.2}
-                onClick={() => {
-                  setAddCatalogFilter('all');
-                  setAddFurnitureOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
-                  add_box
-                </span>
-                <span>Add Furniture</span>
-              </MagneticButton>
-
-              <MagneticButton
-                type="button"
-                strength={0.2}
-                onClick={() => {
-                  setAddCatalogFilter('wall');
-                  setAddFurnitureOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
-                  gallery_thumbnail
-                </span>
-                <span>Wall Art</span>
-              </MagneticButton>
-
-              <MagneticButton
-                type="button"
-                strength={0.2}
-                onClick={() => handleSelectSurface('allWalls')}
-                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
-                  format_paint
-                </span>
-                <span>Paint Room</span>
-              </MagneticButton>
-
-              <LightingMenu
-                activePreset={lightingPreset}
-                onSelectPreset={setLightingPreset}
-                variant="hero"
-              />
-
-              <div className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full min-h-[40px] sm:min-h-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-sm bg-[#140F0C]/85 border border-white/25 text-white">
-                <button
-                  type="button"
-                  onClick={onToggleMute}
-                  aria-pressed={!isMuted}
-                  aria-label={isMuted ? 'Unmute ambient showroom sound' : 'Mute ambient showroom sound'}
-                  className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-widest hover:text-accent-blue transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <span
-                    className={`material-symbols-outlined text-body-md ${isMuted ? 'text-white/70' : 'text-accent-blue'}`}
-                    aria-hidden="true"
-                  >
-                    {isMuted ? 'volume_off' : 'music_note'}
-                  </span>
-                  <span>
-                    {isMuted
-                      ? 'Sound Off'
-                      : soundscapeMode === 'piano'
-                        ? 'Soft Piano'
-                        : 'Room Tone'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChangeSoundscapeMode(soundscapeMode === 'piano' ? 'room' : 'piano')
-                  }
-                  title="Switch between Soft Piano and Ambient Room Tone"
-                  className="border-l border-white/20 pl-2 font-mono text-mono-sm text-white/80 hover:text-accent-blue transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {soundscapeMode === 'piano' ? 'Piano' : 'Room'}
-                </button>
-                <label className="inline-flex items-center gap-1.5 border-l border-white/20 pl-2 font-mono text-mono-sm text-white/75 whitespace-nowrap">
-                  <span>Vol</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={2}
-                    value={Math.round(pianoVolume * 100)}
-                    onChange={(e) => onChangePianoVolume(Number(e.target.value) / 100)}
-                    aria-label="Soft piano volume"
-                    className="w-12 sm:w-16 accent-[#38BDF8] cursor-pointer"
-                  />
-                  <span className="tabular-nums w-8 text-right">
-                    {Math.round(pianoVolume * 100)}%
-                  </span>
-                </label>
-              </div>
-
-              <MagneticButton
-                type="button"
-                strength={0.2}
-                onClick={handleToggleVrMode}
-                aria-pressed={vrMode}
-                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border border-white/25 text-white font-label text-label-sm uppercase tracking-widest hover:border-accent-blue transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-body-md text-accent-blue" aria-hidden="true">
-                  vrpano
-                </span>
-                <span>VR Mode</span>
-              </MagneticButton>
-            </div>
-          )}
 
         {/* Hover Tooltip when hovering 3D furniture, added piece, or paintable room surface */}
         {hoveredProductId && hoveredProductId !== selectedProductId ? (

@@ -1,5 +1,4 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import React from 'react';
 import type { ArchitecturalCalloutConfig, RoomSurfaceId } from '../../data/showroomCatalog';
 
 interface ArchitecturalCalloutProps {
@@ -19,31 +18,6 @@ export function ArchitecturalCallout({
   onHoverMarker,
   onSelectMarker,
 }: ArchitecturalCalloutProps) {
-  const cardRef = useRef<HTMLDivElement | null>(null);
-
-  // Subtle fade + horizontal slide when the user interacts with the architectural feature
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el || typeof window === 'undefined') return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) {
-      el.style.opacity = isActive ? '1' : '0';
-      return;
-    }
-
-    const tween = gsap.to(el, {
-      opacity: isActive ? 1 : 0,
-      x: isActive ? 0 : callout.align === 'right' ? -6 : 6,
-      duration: isActive ? 0.32 : 0.22,
-      ease: 'power2.out',
-    });
-
-    return () => {
-      tween.kill();
-    };
-  }, [isActive, callout.align]);
-
   return (
     <div
       ref={anchorRef}
@@ -86,9 +60,11 @@ export function ArchitecturalCallout({
 
         {/* Subtle Architectural Label Fading In on Interaction */}
         <div
-          ref={cardRef}
-          style={{ opacity: 0 }}
-          className="pointer-events-none absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5 sm:gap-2 left-full ml-1 sm:ml-2 flex-row text-left group-data-[flip=left]/callout:left-auto group-data-[flip=left]/callout:right-full group-data-[flip=left]/callout:ml-0 group-data-[flip=left]/callout:mr-1 sm:group-data-[flip=left]/callout:mr-2 group-data-[flip=left]/callout:flex-row-reverse group-data-[flip=left]/callout:text-right"
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5 sm:gap-2 left-full ml-1 sm:ml-2 flex-row text-left group-data-[flip=left]/callout:left-auto group-data-[flip=left]/callout:right-full group-data-[flip=left]/callout:ml-0 group-data-[flip=left]/callout:mr-1 sm:group-data-[flip=left]/callout:mr-2 group-data-[flip=left]/callout:flex-row-reverse group-data-[flip=left]/callout:text-right transition-[opacity,transform] duration-200 ease-out ${
+            isActive
+              ? 'opacity-100 translate-x-0'
+              : `opacity-0 ${callout.align === 'right' ? '-translate-x-1.5' : 'translate-x-1.5'}`
+          }`}
         >
           <span aria-hidden="true" className="hidden sm:block w-5 h-px bg-[#140F0C]/45 shrink-0" />
           <div className="max-w-[min(14rem,calc(100vw-4.5rem))] px-2.5 py-1.5 rounded-sm bg-[#140F0C]/88 border border-white/18 text-white shadow-sm">

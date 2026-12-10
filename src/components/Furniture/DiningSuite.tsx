@@ -68,9 +68,9 @@ export const DiningSuite = memo(function DiningSuite({
   }, [tableFinish]);
 
   const chairFabric = useMemo(() => {
-    if (chairFinish === 'warm-oat') return { base: '#DFD2BF', accent: '#C8B8A2' };
-    if (chairFinish === 'charcoal-linen') return { base: '#43403C', accent: '#312E2A' };
-    return { base: '#F4EFE6', accent: '#E2D8C8' };
+    if (chairFinish === 'warm-oat') return { base: '#D8CCBA', accent: '#BFAEA0' };
+    if (chairFinish === 'charcoal-linen') return { base: '#403C38', accent: '#2E2B27' };
+    return { base: '#E6DDD0', accent: '#CFC2AE' };
   }, [chairFinish]);
 
   const walnutTex = useMemo(
@@ -170,7 +170,7 @@ export const DiningSuite = memo(function DiningSuite({
     <group name="DiningSuite">
       {/* Large Editable Dining Area Rug */}
       <mesh
-        position={[-0.15, 0.009, -0.15]}
+        position={[-0.15, 0.012, -0.15]}
         receiveShadow
         onClick={(e) => {
           if (e.delta > 5 || !onSelectRug) return;
@@ -190,7 +190,7 @@ export const DiningSuite = memo(function DiningSuite({
           onHoverRug(false);
         }}
       >
-        <boxGeometry args={[4.4, 0.018, 3.2]} />
+        <boxGeometry args={[4.4, 0.02, 3.2]} />
         <meshStandardMaterial map={rugTex} color={rugColor} roughness={0.96} />
       </mesh>
 
@@ -298,15 +298,15 @@ export const DiningSuite = memo(function DiningSuite({
         <mesh position={[0, 2.23, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.495, 0.014, 12, 56]} />
           <meshStandardMaterial
-            color="#FFF6E5"
+            color="#F5EBDA"
             emissive="#FFE4B5"
-            emissiveIntensity={1.5}
+            emissiveIntensity={0.92}
           />
         </mesh>
       </group>
 
       {/* Architectural Wall Art */}
-      <group position={[-0.2, 2.05, -2.74]}>
+      <group position={[-0.2, 2.05, -2.722]}>
         <mesh castShadow receiveShadow>
           <boxGeometry args={[1.56, 1.14, 0.05]} />
           <meshStandardMaterial map={walnutTex} roughness={0.42} />

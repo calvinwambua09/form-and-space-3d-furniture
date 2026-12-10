@@ -279,12 +279,12 @@ export const RoomDecor = memo(function RoomDecor({
   return (
     <group name="RoomDecor">
       {/* Subtle Floor Shadow Halo beneath Area Rug */}
-      <mesh position={[-0.15, 0.002, -0.05]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[-0.15, 0.001, -0.05]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[4.62, 3.45]} />
         <meshBasicMaterial
           map={contactShadowTex}
           transparent
-          opacity={0.28}
+          opacity={0.26}
           depthWrite={false}
           polygonOffset
           polygonOffsetFactor={-1}
@@ -293,7 +293,7 @@ export const RoomDecor = memo(function RoomDecor({
 
       {/* Large Editable Area Rug beneath Seating & Coffee Table */}
       <mesh
-        position={[-0.15, 0.009, -0.05]}
+        position={[-0.15, 0.012, -0.05]}
         receiveShadow
         onClick={(e) => {
           if (e.delta > 5 || !onSelectRug) return;
@@ -313,7 +313,7 @@ export const RoomDecor = memo(function RoomDecor({
           onHoverRug(false);
         }}
       >
-        <boxGeometry args={[4.4, 0.018, 3.25]} />
+        <boxGeometry args={[4.4, 0.02, 3.25]} />
         <meshStandardMaterial
           map={rugTexture}
           bumpMap={rugBump}
@@ -326,18 +326,18 @@ export const RoomDecor = memo(function RoomDecor({
 
       {/* Architectural Brass & Oatmeal Linen Floor Lamp beside Left Sofa Curve */}
       <group name="LivingFloorLamp" position={[-2.05, 0, -1.28]}>
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.52, 0.52]} />
           <meshBasicMaterial
             map={contactShadowTex}
             transparent
-            opacity={0.44}
+            opacity={0.36}
             depthWrite={false}
             polygonOffset
             polygonOffsetFactor={-1}
           />
         </mesh>
-        <mesh position={[0, 0.025, 0]} castShadow receiveShadow>
+        <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.16, 0.165, 0.036, 28]} />
           <meshStandardMaterial color="#3A342E" roughness={0.58} metalness={0.25} />
         </mesh>
@@ -349,16 +349,16 @@ export const RoomDecor = memo(function RoomDecor({
           <cylinderGeometry args={[0.175, 0.22, 0.28, 32, 1, true]} />
           <meshStandardMaterial
             map={shadeLinenTex}
-            color="#F5EFE3"
+            color="#EFE8DA"
             emissive="#FFE1B0"
-            emissiveIntensity={0.42}
+            emissiveIntensity={0.22}
             roughness={0.9}
             side={THREE.DoubleSide}
           />
         </mesh>
         <mesh position={[0, 1.54, 0]}>
           <sphereGeometry args={[0.04, 14, 14]} />
-          <meshStandardMaterial color="#FFF7E4" emissive="#FFE0A6" emissiveIntensity={1.6} />
+          <meshStandardMaterial color="#FFF3DC" emissive="#FFE0A6" emissiveIntensity={0.95} />
         </mesh>
       </group>
 
@@ -517,7 +517,7 @@ export const RoomDecor = memo(function RoomDecor({
       </group>
 
       {/* Museum-Framed Wabi-Sabi Bas-Relief Wall Art on Back Wall */}
-      <group ref={artRef} position={[-0.2, 2.05, -2.74]} {...makeHandlers('wall-art')}>
+      <group ref={artRef} position={[-0.2, 2.05, -2.722]} {...makeHandlers('wall-art')}>
         {/* Walnut Outer Frame */}
         <mesh castShadow receiveShadow>
           <boxGeometry args={[1.56, 1.14, 0.05]} />

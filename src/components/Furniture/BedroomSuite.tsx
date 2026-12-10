@@ -46,9 +46,9 @@ export const BedroomSuite = memo(function BedroomSuite({
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
   const bedFabric = useMemo(() => {
-    if (bedFinish === 'warm-oat') return { base: '#DFD2BF', accent: '#C8B8A2' };
-    if (bedFinish === 'charcoal-linen') return { base: '#43403C', accent: '#312E2A' };
-    return { base: '#F4EFE6', accent: '#E2D8C8' };
+    if (bedFinish === 'warm-oat') return { base: '#D8CCBA', accent: '#BFAEA0' };
+    if (bedFinish === 'charcoal-linen') return { base: '#403C38', accent: '#2E2B27' };
+    return { base: '#E6DDD0', accent: '#CFC2AE' };
   }, [bedFinish]);
 
   const headboardTex = useMemo(
@@ -99,7 +99,7 @@ export const BedroomSuite = memo(function BedroomSuite({
     <group name="BedroomSuite">
       {/* Warm Woven Editable Bedroom Area Rug */}
       <mesh
-        position={[-0.2, 0.009, -0.75]}
+        position={[-0.2, 0.012, -0.75]}
         receiveShadow
         onClick={(e) => {
           if (e.delta > 5 || !onSelectRug) return;
@@ -119,7 +119,7 @@ export const BedroomSuite = memo(function BedroomSuite({
           onHoverRug(false);
         }}
       >
-        <boxGeometry args={[4.1, 0.018, 3.4]} />
+        <boxGeometry args={[4.1, 0.02, 3.4]} />
         <meshStandardMaterial map={rugTex} color={rugColor} roughness={0.96} />
       </mesh>
 
@@ -156,7 +156,7 @@ export const BedroomSuite = memo(function BedroomSuite({
         {/* Plush Mattress */}
         <mesh position={[0, 0.34, 0.08]} castShadow receiveShadow>
           <boxGeometry args={[1.9, 0.26, 2.02]} />
-          <meshStandardMaterial color="#F7F3EC" roughness={0.92} />
+          <meshStandardMaterial color="#ECE6DC" roughness={0.92} />
         </mesh>
 
         {/* Tailored Folded Linen Duvet Throw */}
@@ -208,10 +208,10 @@ export const BedroomSuite = memo(function BedroomSuite({
             <mesh position={[0, 0.65, 0]} castShadow>
               <sphereGeometry args={[0.135, 24, 24]} />
               <meshStandardMaterial
-                color="#FFF8EC"
+                color="#F5EDE0"
                 emissive="#FFE1B0"
-                emissiveIntensity={1.15}
-                roughness={0.3}
+                emissiveIntensity={0.78}
+                roughness={0.34}
               />
             </mesh>
           </group>
@@ -219,7 +219,7 @@ export const BedroomSuite = memo(function BedroomSuite({
       </group>
 
       {/* Wall Artwork centered above Platform Bed */}
-      <group position={[-0.2, 2.08, -2.74]}>
+      <group position={[-0.2, 2.08, -2.722]}>
         <mesh castShadow receiveShadow>
           <boxGeometry args={[1.64, 1.02, 0.05]} />
           <meshStandardMaterial map={walnutTex} roughness={0.42} />

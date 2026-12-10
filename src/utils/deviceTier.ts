@@ -18,10 +18,10 @@ export function getDevicePerformanceTier(): DevicePerformanceTier {
       isMobile: false,
       isLowTier: false,
       prefersReducedMotion: false,
-      maxDpr: [1, 1.65],
+      maxDpr: [1, 1.5],
       shadowMapSize: 1024,
       maxAnisotropyCap: 8,
-      textureSize: 256,
+      textureSize: 224,
     };
   }
 
@@ -39,16 +39,17 @@ export function getDevicePerformanceTier(): DevicePerformanceTier {
     nav.connection?.effectiveType === '2g' || nav.connection?.effectiveType === 'slow-2g';
 
   const isMobile = coarsePointer || smallViewport;
-  const isLowTier = isMobile || deviceMemory <= 4 || hardwareConcurrency <= 4 || saveData || slowConnection;
+  const isLowTier =
+    saveData || slowConnection || deviceMemory <= 2 || hardwareConcurrency <= 2;
 
   cachedTier = {
     isMobile,
     isLowTier,
     prefersReducedMotion,
-    maxDpr: isLowTier ? [1, 1.25] : [1, 1.65],
-    shadowMapSize: isLowTier ? 1024 : 1536,
-    maxAnisotropyCap: isLowTier ? 4 : 8,
-    textureSize: isLowTier ? 192 : 256,
+    maxDpr: isLowTier ? [1, 1.35] : isMobile ? [1, 1.75] : [1, 2],
+    shadowMapSize: isLowTier ? 1024 : isMobile ? 1536 : 2048,
+    maxAnisotropyCap: isLowTier ? 4 : isMobile ? 8 : 16,
+    textureSize: isLowTier ? 256 : 512,
   };
 
   return cachedTier;

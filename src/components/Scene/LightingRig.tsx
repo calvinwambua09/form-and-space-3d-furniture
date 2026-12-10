@@ -26,8 +26,8 @@ const _coveColor = new THREE.Color();
 const _bgColor = new THREE.Color();
 
 function createStudioEquirectTexture(): THREE.DataTexture {
-  const width = 64;
-  const height = 32;
+  const width = 128;
+  const height = 64;
   const data = new Uint8Array(width * height * 4);
 
   for (let y = 0; y < height; y++) {
@@ -36,15 +36,25 @@ function createStudioEquirectTexture(): THREE.DataTexture {
       const u = x / width;
       const idx = (y * width + x) * 4;
 
-      // Warm ceiling bounce + cool window daylight lobe + soft limestone floor bounce
-      const skyWeight = Math.max(0, Math.min(1, (v - 0.35) / 0.55));
+      // Ground bounce + architectural sky band + controlled specular daylight lobe
+      const skyWeight = Math.max(0, Math.min(1, (v - 0.36) / 0.56));
       const floorBounce = 1 - skyWeight;
-      const windowLobe = Math.exp(-Math.pow((u - 0.25) * 4.2, 2)) * Math.exp(-Math.pow((v - 0.56) * 3.4, 2));
-      const softboxOverhead = Math.exp(-Math.pow((v - 0.92) * 5.0, 2)) * 0.45;
+      const windowLobe =
+        Math.exp(-Math.pow((u - 0.25) * 4.4, 2)) * Math.exp(-Math.pow((v - 0.56) * 3.6, 2));
+      const softboxOverhead = Math.exp(-Math.pow((v - 0.9) * 5.2, 2)) * 0.36;
 
-      const r = Math.min(255, Math.round(156 * floorBounce + 216 * skyWeight + windowLobe * 42 + softboxOverhead * 36));
-      const g = Math.min(255, Math.round(142 * floorBounce + 220 * skyWeight + windowLobe * 38 + softboxOverhead * 32));
-      const b = Math.min(255, Math.round(124 * floorBounce + 228 * skyWeight + windowLobe * 32 + softboxOverhead * 24));
+      const r = Math.min(
+        242,
+        Math.round(118 * floorBounce + 194 * skyWeight + windowLobe * 34 + softboxOverhead * 28)
+      );
+      const g = Math.min(
+        242,
+        Math.round(108 * floorBounce + 198 * skyWeight + windowLobe * 32 + softboxOverhead * 26)
+      );
+      const b = Math.min(
+        246,
+        Math.round(96 * floorBounce + 206 * skyWeight + windowLobe * 28 + softboxOverhead * 20)
+      );
 
       data[idx] = r;
       data[idx + 1] = g;
@@ -222,44 +232,44 @@ export const LightingRig = memo(function LightingRig({
 
   return (
     <>
-      <ambientLight ref={ambientRef} intensity={0.22} color="#FFF7EC" />
-      <hemisphereLight ref={hemiRef} args={['#DCEAF8', '#B59E82', 0.78]} />
+      <ambientLight ref={ambientRef} intensity={0.14} color="#FFF7EC" />
+      <hemisphereLight ref={hemiRef} args={['#D6E6F5', '#9E8970', 0.54]} />
 
       <directionalLight
         ref={sunRef}
         position={[7.8, 3.35, 1.9]}
-        intensity={2.55}
-        color="#FFF2DC"
+        intensity={2.05}
+        color="#FFF0D8"
         castShadow={!isSoftwareGl}
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
         shadow-camera-near={1}
-        shadow-camera-far={22}
-        shadow-camera-left={-5.2}
-        shadow-camera-right={5.2}
-        shadow-camera-top={5.2}
-        shadow-camera-bottom={-5.2}
-        shadow-radius={2.5}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
+        shadow-camera-far={20}
+        shadow-camera-left={-4.8}
+        shadow-camera-right={4.8}
+        shadow-camera-top={4.8}
+        shadow-camera-bottom={-4.8}
+        shadow-radius={3}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.032}
       />
 
       {/* Warm interior window-bounce & ceiling fill */}
       <pointLight
         ref={interiorRef}
-        position={[-1.2, 2.85, 0.9]}
-        intensity={2.6}
-        distance={11}
-        decay={1.8}
+        position={[-1.1, 2.75, 0.9]}
+        intensity={0.85}
+        distance={13}
+        decay={2}
         color="#FFE8CC"
       />
 
       <pointLight
         ref={coveRef}
-        position={[0, 3.35, -2.3]}
-        intensity={0.95}
-        distance={9}
-        decay={1.8}
+        position={[0, 3.32, -2.2]}
+        intensity={0.42}
+        distance={10}
+        decay={2}
         color="#FFE2B5"
       />
 
@@ -272,10 +282,10 @@ export const LightingRig = memo(function LightingRig({
           fog={false}
           color={
             lightingPreset === 'evening'
-              ? '#1E2C3E'
+              ? '#1B2838'
               : lightingPreset === 'golden'
-                ? '#E7C8A4'
-                : '#D9E5EF'
+                ? '#DFBC96'
+                : '#CEDDE9'
           }
         />
       </mesh>

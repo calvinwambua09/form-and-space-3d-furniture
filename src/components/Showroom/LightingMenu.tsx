@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
 import {
   LIGHTING_PRESETS,
   LIGHTING_PRESET_ORDER,
@@ -18,24 +17,39 @@ export function LightingMenu({
   variant = 'dock',
 }: LightingMenuProps) {
   const [open, setOpen] = useState(false);
-  const [popoverAlign, setPopoverAlign] = useState<'left' | 'right'>('right');
+  const [popoverCoords, setPopoverCoords] = useState<{ bottom: number; left: number }>({
+    bottom: 80,
+    left: 16,
+  });
   const rootRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   const current = LIGHTING_PRESETS[activePreset];
 
-  // Choose left vs right popover alignment dynamically so it never clips off 320px-430px edges
+  // Position popover via viewport coordinates so overflow-x-auto control bars never clip it
   useEffect(() => {
     if (!open || !rootRef.current || typeof window === 'undefined') return;
-    const rect = rootRef.current.getBoundingClientRect();
-    const popoverWidth = Math.min(256, window.innerWidth - 24);
-    const fitsRight = rect.right >= popoverWidth + 12;
-    const fitsLeft = window.innerWidth - rect.left >= popoverWidth + 12;
-    if (!fitsRight && fitsLeft) {
-      setPopoverAlign('left');
-    } else {
-      setPopoverAlign('right');
-    }
+
+    const updatePosition = () => {
+      if (!rootRef.current) return;
+      const rect = rootRef.current.getBoundingClientRect();
+      const popoverWidth = Math.min(256, window.innerWidth - 24);
+      const bottom = Math.max(16, window.innerHeight - rect.top + 10);
+      const preferredLeft = rect.right - popoverWidth;
+      const clampedLeft = Math.max(
+        12,
+        Math.min(preferredLeft, window.innerWidth - popoverWidth - 12)
+      );
+      setPopoverCoords({ bottom, left: clampedLeft });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, { passive: true });
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition);
+    };
   }, [open]);
 
   // Close menu on outside click or Escape key
@@ -43,7 +57,13 @@ export function LightingMenu({
     if (!open) return;
 
     const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     };
@@ -61,40 +81,21 @@ export function LightingMenu({
     };
   }, [open]);
 
-  // Smooth GSAP entrance for the menu popover
-  useEffect(() => {
-    const el = popoverRef.current;
-    if (!open || !el || typeof window === 'undefined') return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
-    const tween = gsap.fromTo(
-      el,
-      { opacity: 0, y: 8, scale: 0.97 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' }
-    );
-
-    return () => {
-      tween.kill();
-    };
-  }, [open]);
-
   const triggerClasses =
     variant === 'hero'
-      ? `inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-sm bg-[#140F0C]/88 border font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap ${
+      ? `inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-sm bg-[#140F0C]/90 border font-label text-label-sm uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
           open
             ? 'border-accent-blue text-accent-blue'
             : 'border-white/25 text-white hover:border-accent-blue'
         }`
-      : `inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap cursor-pointer ${
+      : `inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-sm border font-label text-label-sm uppercase tracking-widest transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           open
             ? 'border-accent-blue text-accent-blue bg-accent-blue/10'
             : 'border-white/20 text-white/90 hover:border-accent-blue'
         }`;
 
   return (
-    <div ref={rootRef} className="relative inline-flex">
+    <div ref={rootRef} className="relative inline-flex shrink-0">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -124,9 +125,12 @@ export function LightingMenu({
           ref={popoverRef}
           role="menu"
           aria-label="Scene lighting presets"
-          className={`absolute bottom-full mb-2.5 z-50 w-[min(16rem,calc(100vw-2rem))] max-h-[60dvh] overflow-y-auto rounded-md bg-[#140F0C]/95 border border-white/20 p-2 shadow-lg flex flex-col gap-1 ${
-            popoverAlign === 'left' ? 'left-0' : 'right-0'
-          }`}
+          style={{
+            position: 'fixed',
+            bottom: `${popoverCoords.bottom}px`,
+            left: `${popoverCoords.left}px`,
+          }}
+          className="z-[90] w-[min(16rem,calc(100vw-1.5rem))] max-h-[60dvh] overflow-y-auto rounded-md bg-[#140F0C]/95 backdrop-blur-md border border-white/20 p-2 shadow-xl flex flex-col gap-1"
         >
           <div className="px-2.5 py-1.5 border-b border-white/10 flex items-center justify-between">
             <span className="font-label text-label-sm uppercase tracking-widest text-white/60">

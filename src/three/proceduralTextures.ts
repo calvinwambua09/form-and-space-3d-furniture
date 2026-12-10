@@ -140,7 +140,7 @@ export function createBoucleTexture(
   repeat = 6
 ): THREE.Texture {
   return getOrCreateBaseAndRepeat(`boucle:${baseHex}:${accentHex}`, repeat, maxAnisotropy, (size, aniso) => {
-    const texSize = Math.min(192, Math.max(128, Math.round(size * 0.5)));
+    const texSize = Math.min(256, Math.max(128, Math.round(size * 0.5)));
     const [br, bg, bb] = hexToRgb(baseHex);
     const [ar, ag, ab] = hexToRgb(accentHex);
     const data = new Uint8Array(texSize * texSize * 4);
@@ -148,22 +148,22 @@ export function createBoucleTexture(
     for (let y = 0; y < texSize; y++) {
       for (let x = 0; x < texSize; x++) {
         const idx = (y * texSize + x) * 4;
-        const weave = (x & 3) === 0 || (y & 3) === 0 ? -7 : 3;
+        const weave = (x & 3) === 0 || (y & 3) === 0 ? -6 : 2;
         const n = fastNoise(x, y);
-        const cluster = fastNoise(x >> 1, y >> 1);
+        const tuft = fastNoise(x >> 1, y >> 1);
         let r = br;
         let g = bg;
         let b = bb;
-        if (cluster < 0.34) {
-          r = ar;
-          g = ag;
-          b = ab;
+        if (tuft < 0.34) {
+          r = Math.round(br * 0.45 + ar * 0.55);
+          g = Math.round(bg * 0.45 + ag * 0.55);
+          b = Math.round(bb * 0.45 + ab * 0.55);
         } else if (n > 0.78) {
-          r = Math.min(255, br + 14);
-          g = Math.min(255, bg + 13);
-          b = Math.min(255, bb + 11);
+          r = Math.min(248, br + 8);
+          g = Math.min(246, bg + 8);
+          b = Math.min(242, bb + 7);
         }
-        const delta = weave + Math.round((n - 0.5) * 14);
+        const delta = weave + Math.round((n - 0.5) * 11);
         data[idx] = Math.max(0, Math.min(255, r + delta));
         data[idx + 1] = Math.max(0, Math.min(255, g + delta));
         data[idx + 2] = Math.max(0, Math.min(255, b + delta));
@@ -190,17 +190,18 @@ export function createLinenTexture(
   maxAnisotropy: number,
   repeat = 4
 ): THREE.Texture {
-  return getOrCreateBaseAndRepeat(`linen:${baseHex}`, repeat, maxAnisotropy, (_size, aniso) => {
-    const texSize = 128;
+  return getOrCreateBaseAndRepeat(`linen:${baseHex}`, repeat, maxAnisotropy, (size, aniso) => {
+    const texSize = Math.min(256, Math.max(128, Math.round(size * 0.5)));
     const [br, bg, bb] = hexToRgb(baseHex);
     const data = new Uint8Array(texSize * texSize * 4);
 
     for (let y = 0; y < texSize; y++) {
-      const rowBias = (y % 3 === 0 ? -5 : 4) + (fastNoise(y, 7) - 0.5) * 8;
+      const rowBias = (y % 2 === 0 ? -4 : 3) + (fastNoise(y, 7) - 0.5) * 6;
       for (let x = 0; x < texSize; x++) {
         const idx = (y * texSize + x) * 4;
-        const colBias = (x % 3 === 0 ? -5 : 3) + (fastNoise(x, 19) - 0.5) * 8;
-        const d = Math.round((rowBias + colBias) * 0.7);
+        const colBias = (x % 2 === 0 ? -4 : 3) + (fastNoise(x, 19) - 0.5) * 6;
+        const fine = (fastNoise(x, y) - 0.5) * 4;
+        const d = Math.round((rowBias + colBias) * 0.65 + fine);
         data[idx] = Math.max(0, Math.min(255, br + d));
         data[idx + 1] = Math.max(0, Math.min(255, bg + d));
         data[idx + 2] = Math.max(0, Math.min(255, bb + d));
@@ -316,7 +317,8 @@ export function createWallArtTexture(
   maxAnisotropy: number,
   styleId: WallArtStyleId = 'bas-relief'
 ): THREE.Texture {
-  return getOrCreateBaseAndRepeat(`wall-art-${styleId}`, 1, maxAnisotropy, (size, aniso) => {
+  return getOrCreateBaseAndRepeat(`wall-art-${styleId}`, 1, maxAnisotropy, (rawSize, aniso) => {
+    const size = Math.min(512, Math.max(320, rawSize));
     const scale = size / 512;
     const [canvas, ctx] = createCanvas(size);
 
@@ -635,17 +637,17 @@ export function createTapestryTexture(
 }
 
 export function createPlasterTexture(maxAnisotropy: number, repeat = 3): THREE.Texture {
-  return getOrCreateBaseAndRepeat('plaster', repeat, maxAnisotropy, (_size, aniso) => {
-    const texSize = 192;
+  return getOrCreateBaseAndRepeat('plaster', repeat, maxAnisotropy, (size, aniso) => {
+    const texSize = Math.min(256, Math.max(128, Math.round(size * 0.5)));
     const data = new Uint8Array(texSize * texSize * 4);
     for (let y = 0; y < texSize; y++) {
       for (let x = 0; x < texSize; x++) {
         const idx = (y * texSize + x) * 4;
         const cloud =
-          Math.sin(x * 0.065 + Math.cos(y * 0.05) * 1.6) * 5 +
-          Math.cos(y * 0.075 - Math.sin(x * 0.04) * 1.4) * 4;
-        const sand = (fastNoise(x, y) - 0.5) * 9;
-        const v = Math.max(210, Math.min(255, Math.round(248 + cloud + sand)));
+          Math.sin(x * 0.045 + Math.cos(y * 0.035) * 1.6) * 4 +
+          Math.cos(y * 0.055 - Math.sin(x * 0.03) * 1.4) * 3.5;
+        const sand = (fastNoise(x, y) - 0.5) * 6;
+        const v = Math.max(212, Math.min(248, Math.round(240 + cloud + sand)));
         data[idx] = v;
         data[idx + 1] = Math.max(206, v - 2);
         data[idx + 2] = Math.max(200, v - 5);
@@ -737,14 +739,14 @@ export function createBasaltTexture(maxAnisotropy: number, repeat = 5): THREE.Te
 }
 
 export function createAlabasterTexture(maxAnisotropy: number, repeat = 4): THREE.Texture {
-  return getOrCreateBaseAndRepeat('alabaster', repeat, maxAnisotropy, (_size, aniso) => {
-    const texSize = 128;
+  return getOrCreateBaseAndRepeat('alabaster', repeat, maxAnisotropy, (size, aniso) => {
+    const texSize = Math.min(256, Math.max(128, Math.round(size * 0.5)));
     const data = new Uint8Array(texSize * texSize * 4);
     for (let y = 0; y < texSize; y++) {
       for (let x = 0; x < texSize; x++) {
         const idx = (y * texSize + x) * 4;
-        const m = Math.sin(x * 0.09 + y * 0.06) * 4 + (fastNoise(x, y) - 0.5) * 8;
-        const v = Math.max(216, Math.min(252, Math.round(240 + m)));
+        const m = Math.sin(x * 0.065 + y * 0.045) * 4 + (fastNoise(x, y) - 0.5) * 6;
+        const v = Math.max(212, Math.min(246, Math.round(234 + m)));
         data[idx] = v;
         data[idx + 1] = v - 2;
         data[idx + 2] = v - 6;
@@ -767,16 +769,17 @@ export function createAlabasterTexture(maxAnisotropy: number, repeat = 4): THREE
 }
 
 /**
- * Ultra-fast DataTexture heightmaps for `bumpMap` (linear NoColorSpace).
- * Generates 128x128 micro-relief in < 1.5ms on main thread and shares across repeat scales.
+ * Fast DataTexture heightmaps for `bumpMap` (linear NoColorSpace).
+ * Generates crisp micro-relief and shares across repeat scales.
  */
 export function createBumpTexture(
   kind: 'plaster' | 'boucle' | 'wood' | 'stone' | 'rug',
   maxAnisotropy: number,
   repeat = 4
 ): THREE.Texture {
-  return getOrCreateBaseAndRepeat(`bump:${kind}`, repeat, maxAnisotropy, (_size, aniso) => {
-    const texSize = 128;
+  return getOrCreateBaseAndRepeat(`bump:${kind}`, repeat, maxAnisotropy, (size, aniso) => {
+    const texSize = Math.min(256, Math.max(128, Math.round(size * 0.5)));
+    const half = texSize >> 1;
     const data = new Uint8Array(texSize * texSize * 4);
 
     for (let y = 0; y < texSize; y++) {
@@ -784,24 +787,28 @@ export function createBumpTexture(
         const idx = (y * texSize + x) * 4;
         let v = 128;
         if (kind === 'boucle') {
-          const loop = fastNoise(x >> 1, y >> 1) * 145 + fastNoise(x, y) * 65;
-          v = Math.round(45 + loop * 0.85);
+          const loop = fastNoise(x >> 1, y >> 1) * 125 + fastNoise(x, y) * 55;
+          v = Math.round(60 + loop * 0.8);
         } else if (kind === 'rug') {
-          const rib = (y & 1) === 0 ? 175 : 85;
-          v = Math.round(rib + (fastNoise(x >> 1, y) - 0.5) * 60);
+          const rib = (y & 1) === 0 ? 170 : 90;
+          v = Math.round(rib + (fastNoise(x >> 1, y) - 0.5) * 45);
         } else if (kind === 'wood') {
-          const g = Math.sin(y * 0.28 + Math.sin(y * 0.06) * 2.2) * 0.5 + 0.5;
-          v = Math.round(90 + g * 95 + (fastNoise(x >> 2, y) - 0.5) * 20);
+          const g = Math.sin(y * 0.22 + Math.sin(y * 0.05) * 2.2) * 0.5 + 0.5;
+          v = Math.round(92 + g * 88 + (fastNoise(x >> 2, y) - 0.5) * 18);
         } else if (kind === 'stone') {
-          const grout = y === 0 || y === 64 || x === 0 || (y < 64 && x === 64);
+          const grout =
+            y <= 1 ||
+            Math.abs(y - half) <= 1 ||
+            (y < half && (x <= 1 || Math.abs(x - half) <= 1)) ||
+            (y >= half && (Math.abs(x - (half >> 1)) <= 1 || Math.abs(x - (half + (half >> 1))) <= 1));
           if (grout) {
-            v = 36;
+            v = 40;
           } else {
-            const pit = fastNoise(x, y) > 0.94 ? -65 : 0;
-            v = Math.max(20, Math.min(240, Math.round(132 + Math.sin(y * 0.16) * 16 + pit)));
+            const pit = fastNoise(x, y) > 0.94 ? -52 : 0;
+            v = Math.max(24, Math.min(236, Math.round(134 + Math.sin(y * 0.14) * 14 + pit)));
           }
         } else {
-          v = Math.round(108 + fastNoise(x, y) * 44);
+          v = Math.round(112 + fastNoise(x, y) * 34);
         }
         data[idx] = v;
         data[idx + 1] = v;

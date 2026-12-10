@@ -44,12 +44,12 @@ export const CurvedSofa = memo(function CurvedSofa({
 
   const fabricColors = useMemo(() => {
     if (finishId === 'warm-oat') {
-      return { base: '#DBD0BD', accent: '#C4B39B' };
+      return { base: '#D8CCBA', accent: '#BFAEA0' };
     }
     if (finishId === 'charcoal-linen') {
-      return { base: '#423E3A', accent: '#2F2C28' };
+      return { base: '#403C38', accent: '#2E2B27' };
     }
-    return { base: '#EFE8DC', accent: '#DBD0BE' };
+    return { base: '#E6DDD0', accent: '#CFC2AE' };
   }, [finishId]);
 
   const boucleTexture = useMemo(
@@ -85,8 +85,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.042,
         bevelSize: 0.036,
-        bevelSegments: 2,
-        curveSegments: 8,
+        bevelSegments: 4,
+        curveSegments: 14,
       });
       sGeo.rotateX(-Math.PI / 2);
 
@@ -95,8 +95,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.04,
         bevelSize: 0.032,
-        bevelSegments: 2,
-        curveSegments: 8,
+        bevelSegments: 4,
+        curveSegments: 14,
       });
       bGeo.rotateX(-Math.PI / 2);
 
@@ -105,8 +105,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.046,
         bevelSize: 0.04,
-        bevelSegments: 2,
-        curveSegments: 8,
+        bevelSegments: 4,
+        curveSegments: 14,
       });
       aGeo.rotateX(-Math.PI / 2);
 
@@ -115,8 +115,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.025,
         bevelSize: 0.025,
-        bevelSegments: 2,
-        curveSegments: 8,
+        bevelSegments: 3,
+        curveSegments: 12,
       });
       bsGeo.rotateX(-Math.PI / 2);
 
@@ -125,8 +125,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.035,
         bevelSize: 0.03,
-        bevelSegments: 2,
-        curveSegments: 6,
+        bevelSegments: 3,
+        curveSegments: 10,
       });
       sqPillow.rotateX(-Math.PI / 2);
       sqPillow.center();
@@ -136,8 +136,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.03,
         bevelSize: 0.025,
-        bevelSegments: 2,
-        curveSegments: 6,
+        bevelSegments: 3,
+        curveSegments: 10,
       });
       lmPillow.rotateX(-Math.PI / 2);
       lmPillow.center();
@@ -156,8 +156,8 @@ export const CurvedSofa = memo(function CurvedSofa({
         bevelEnabled: true,
         bevelThickness: 0.015,
         bevelSize: 0.015,
-        bevelSegments: 2,
-        curveSegments: 6,
+        bevelSegments: 3,
+        curveSegments: 10,
       });
       tbGeo.center();
 
@@ -231,12 +231,12 @@ export const CurvedSofa = memo(function CurvedSofa({
       onPointerOut={handlePointerOut}
     >
       {/* Soft Ground Contact Shadow beneath Sofa Footprint */}
-      <mesh position={[0, 0.02, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.024, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[3.15, 1.38]} />
         <meshBasicMaterial
           map={contactShadowTex}
           transparent
-          opacity={0.55}
+          opacity={0.38}
           depthWrite={false}
           polygonOffset
           polygonOffsetFactor={-1}
@@ -246,8 +246,8 @@ export const CurvedSofa = memo(function CurvedSofa({
       {/* Four Turned Walnut Legs + Brass Ferrules */}
       {legOffsets.map(([lx, lz], i) => (
         <group key={i} position={[lx, 0, lz]}>
-          <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.028, 0.018, 0.16, 18]} />
+          <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.028, 0.018, 0.14, 18]} />
             <meshStandardMaterial
               map={walnutTexture}
               bumpMap={woodBump}
@@ -256,8 +256,8 @@ export const CurvedSofa = memo(function CurvedSofa({
               metalness={0.04}
             />
           </mesh>
-          <mesh position={[0, 0.012, 0]}>
-            <cylinderGeometry args={[0.019, 0.017, 0.024, 18]} />
+          <mesh position={[0, 0.032, 0]}>
+            <cylinderGeometry args={[0.019, 0.017, 0.02, 18]} />
             <meshStandardMaterial color="#C6A66D" roughness={0.25} metalness={0.85} />
           </mesh>
         </group>
@@ -265,12 +265,15 @@ export const CurvedSofa = memo(function CurvedSofa({
 
       {/* Sculpted Upholstered Base Deck */}
       <mesh geometry={baseGeo} position={[0, 0.15, 0.02]} castShadow receiveShadow>
-        <meshStandardMaterial
+        <meshPhysicalMaterial
           map={boucleTexture}
           bumpMap={boucleBump}
           bumpScale={0.008}
           roughness={0.93}
           metalness={0.0}
+          sheen={0.35}
+          sheenRoughness={0.85}
+          sheenColor="#F6F0E6"
           emissive={emissiveHex}
           emissiveIntensity={emissiveIntensity}
         />
@@ -281,12 +284,15 @@ export const CurvedSofa = memo(function CurvedSofa({
         <group key={idx} position={[mod.x, 0, mod.z]} rotation={[0, mod.rotY, 0]}>
           {/* Thick Upholstered Seat Cushion */}
           <mesh geometry={seatGeo} position={[0, 0.28, 0.06]} castShadow receiveShadow>
-            <meshStandardMaterial
+            <meshPhysicalMaterial
               map={boucleTexture}
               bumpMap={boucleBump}
               bumpScale={0.009}
               roughness={0.94}
               metalness={0.0}
+              sheen={0.38}
+              sheenRoughness={0.84}
+              sheenColor="#F6F0E6"
               emissive={emissiveHex}
               emissiveIntensity={emissiveIntensity}
             />
@@ -300,12 +306,15 @@ export const CurvedSofa = memo(function CurvedSofa({
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial
+            <meshPhysicalMaterial
               map={boucleTexture}
               bumpMap={boucleBump}
               bumpScale={0.009}
               roughness={0.94}
               metalness={0.0}
+              sheen={0.38}
+              sheenRoughness={0.84}
+              sheenColor="#F6F0E6"
               emissive={emissiveHex}
               emissiveIntensity={emissiveIntensity}
             />
@@ -321,12 +330,15 @@ export const CurvedSofa = memo(function CurvedSofa({
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial
+        <meshPhysicalMaterial
           map={boucleTexture}
           bumpMap={boucleBump}
           bumpScale={0.009}
           roughness={0.94}
           metalness={0.0}
+          sheen={0.38}
+          sheenRoughness={0.84}
+          sheenColor="#F6F0E6"
           emissive={emissiveHex}
           emissiveIntensity={emissiveIntensity}
         />
@@ -338,12 +350,15 @@ export const CurvedSofa = memo(function CurvedSofa({
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial
+        <meshPhysicalMaterial
           map={boucleTexture}
           bumpMap={boucleBump}
           bumpScale={0.009}
           roughness={0.94}
           metalness={0.0}
+          sheen={0.38}
+          sheenRoughness={0.84}
+          sheenColor="#F6F0E6"
           emissive={emissiveHex}
           emissiveIntensity={emissiveIntensity}
         />

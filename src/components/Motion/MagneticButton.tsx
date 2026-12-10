@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
 
 interface MagneticButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   strength?: number;
@@ -22,29 +21,34 @@ export function MagneticButton({
     const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
     if (reducedMotion || coarsePointer) return;
 
-    const xTo = gsap.quickTo(el, 'x', { duration: 0.35, ease: 'power3.out' });
-    const yTo = gsap.quickTo(el, 'y', { duration: 0.35, ease: 'power3.out' });
+    let rafId = 0;
 
     const onMove = (e: PointerEvent) => {
       const rect = el.getBoundingClientRect();
-      const dx = e.clientX - (rect.left + rect.width / 2);
-      const dy = e.clientY - (rect.top + rect.height / 2);
-      xTo(dx * strength);
-      yTo(dy * strength);
+      const tx = (e.clientX - (rect.left + rect.width / 2)) * strength;
+      const ty = (e.clientY - (rect.top + rect.height / 2)) * strength;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        el.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+        el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+      });
     };
 
     const onLeave = () => {
-      xTo(0);
-      yTo(0);
+      if (rafId) cancelAnimationFrame(rafId);
+      el.style.transition = 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)';
+      el.style.transform = 'translate3d(0px, 0px, 0)';
     };
 
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
-      gsap.set(el, { x: 0, y: 0 });
+      el.style.transform = '';
+      el.style.transition = '';
     };
   }, [strength]);
 

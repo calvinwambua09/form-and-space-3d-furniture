@@ -58,8 +58,8 @@ export const CoffeeTable = memo(function CoffeeTable({
       bevelEnabled: true,
       bevelThickness: 0.015,
       bevelSize: 0.015,
-      bevelSegments: 2,
-      curveSegments: 16,
+      bevelSegments: 4,
+      curveSegments: 24,
     });
     geo.rotateX(-Math.PI / 2);
     return geo;
@@ -105,19 +105,19 @@ export const CoffeeTable = memo(function CoffeeTable({
       {/* Twin Sculptural Cylindrical Walnut Pedestal Legs + Brass Shadow Collars + Contact Shadows */}
       {[-0.4, 0.4].map((px, idx) => (
         <group key={idx} position={[px, 0, 0]}>
-          <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.62, 0.62]} />
             <meshBasicMaterial
               map={contactShadowTex}
               transparent
-              opacity={0.5}
+              opacity={0.36}
               depthWrite={false}
               polygonOffset
               polygonOffsetFactor={-1}
             />
           </mesh>
-          <mesh position={[0, 0.145, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.17, 0.19, 0.29, 28]} />
+          <mesh position={[0, 0.156, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.17, 0.19, 0.268, 32]} />
             <meshStandardMaterial
               map={walnutTexture}
               bumpMap={woodBump}
@@ -129,7 +129,7 @@ export const CoffeeTable = memo(function CoffeeTable({
             />
           </mesh>
           <mesh position={[0, 0.295, 0]}>
-            <cylinderGeometry args={[0.174, 0.174, 0.018, 28]} />
+            <cylinderGeometry args={[0.174, 0.174, 0.018, 32]} />
             <meshStandardMaterial color="#C8A971" roughness={0.24} metalness={0.88} />
           </mesh>
         </group>

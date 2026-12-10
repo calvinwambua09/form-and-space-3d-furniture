@@ -1,5 +1,4 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import React from 'react';
 import { SHOWROOM_PRODUCTS, type ProductId } from '../../data/showroomCatalog';
 
 interface ProductHotspotProps {
@@ -20,44 +19,6 @@ export function ProductHotspot({
   onSelect,
 }: ProductHotspotProps) {
   const product = SHOWROOM_PRODUCTS[productId];
-  const innerRef = useRef<HTMLDivElement | null>(null);
-  const tagRef = useRef<HTMLButtonElement | null>(null);
-
-  // Animation 2: Animate product hotspots gently into view when visible
-  useEffect(() => {
-    const inner = innerRef.current;
-    if (!visible || !inner || typeof window === 'undefined') return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
-    const tween = gsap.fromTo(
-      inner,
-      { scale: 0.65, opacity: 0 },
-      { scale: 1, opacity: 1, duration: 0.55, ease: 'back.out(1.6)', clearProps: 'transform,opacity' }
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [visible, productId]);
-
-  // Smooth label entrance when hovered or selected
-  useEffect(() => {
-    const tag = tagRef.current;
-    if (!(isHovered || isSelected) || !tag || typeof window === 'undefined') return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
-    const tween = gsap.fromTo(
-      tag,
-      { x: -6, opacity: 0 },
-      { x: 0, opacity: 1, duration: 0.25, ease: 'power2.out', clearProps: 'transform,opacity' }
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [isHovered, isSelected]);
 
   return (
     <div
@@ -68,10 +29,7 @@ export function ProductHotspot({
       }}
       className="group/anchor absolute top-0 left-0 z-20 pointer-events-none will-change-transform"
     >
-      <div
-        ref={innerRef}
-        className="relative -translate-x-1/2 -translate-y-1/2 flex items-center select-none pointer-events-auto"
-      >
+      <div className="relative -translate-x-1/2 -translate-y-1/2 flex items-center select-none pointer-events-auto">
         <button
           type="button"
           onClick={(e) => {
@@ -101,13 +59,12 @@ export function ProductHotspot({
 
         {(isHovered || isSelected) && (
           <button
-            ref={tagRef}
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onSelect(productId);
             }}
-            className="absolute top-1/2 -translate-y-1/2 left-full ml-1.5 group-data-[flip=left]/anchor:left-auto group-data-[flip=left]/anchor:right-full group-data-[flip=left]/anchor:ml-0 group-data-[flip=left]/anchor:mr-1.5 max-w-[min(13.5rem,calc(100vw-4.5rem))] px-3 py-1.5 rounded-sm bg-light-surface-container-lowest/95 border border-light-outline-variant text-left shadow-sm cursor-pointer"
+            className="absolute top-1/2 -translate-y-1/2 left-full ml-1.5 group-data-[flip=left]/anchor:left-auto group-data-[flip=left]/anchor:right-full group-data-[flip=left]/anchor:ml-0 group-data-[flip=left]/anchor:mr-1.5 max-w-[min(13.5rem,calc(100vw-4.5rem))] px-3 py-1.5 rounded-sm bg-light-surface-container-lowest/95 border border-light-outline-variant text-left shadow-sm cursor-pointer transition-opacity duration-200"
           >
             <span className="block font-title text-[12px] font-medium text-light-on-surface leading-tight truncate">
               {product.name}
